@@ -424,6 +424,33 @@
       card(s, cx, y + 2 * (ch + gy), cw, ch, { label: 'SLA > 72h', chip: 'sgu', value: t.n ? pct(n72 / t.n) : '-', unit: t.n ? miles(n72) + ' de ' + miles(t.n) : '', sub: 'tickets resueltos en más de 72 horas', size: 20 });
       card(s, cx, y + 3 * (ch + gy), cw, ch, { label: 'Tiempo máximo', chip: 'sgu', value: t.n ? fmtD(t.max) : '-', sub: mx ? E.catCorta(mx.cat) + ' - ' + mx.id : '', size: 18 });
     }
+    function laminaOtroSlaMaxSgu() {
+      var ftth = R.ftthTiempo, g = 'sgu';
+      var d = (ftth && ftth.otroSgu) || (R.otros && R.otros.tiempoCategoria && R.otros.tiempoCategoria.sgu) || { filas: [], total: { label: 'Total "Otro"', total: true, v: { n: 0 } } };
+      var cols = ['Tickets resueltos', 'SLA ≤ 24h', 'SLA > 72h', 'Máximo'];
+      var sVals = function (mp) {
+        if (!mp || !mp.n) return ['-', '-', '-', '-'];
+        var bk = mp.buckets || { b8: 0, b24: 0, bMas: 0 };
+        return [E.tickets(mp.n), pct((bk.b8 + bk.b24) / mp.n), pct(bk.bMas / mp.n), fmtD(mp.max)];
+      };
+      var filas = d.filas.map(function (r) { return { cells: [r.label].concat(sVals(r.v)) }; });
+      var POR = 17, paginas = Math.max(1, Math.ceil(filas.length / POR));
+      var totalTk = d.total.v.n, base0 = ftth && ftth.grupos && ftth.grupos.sgu ? ftth.grupos.sgu.solucionados : G.sgu.solucionados, nPrinc = ftth ? ftth.nPrincipales : 6;
+      for (var p = 0; p < paginas; p++) {
+        var s = base('ATC · SLA y máximo SGU por categoría (Otro)' + (paginas > 1 ? '  (' + (p + 1) + '/' + paginas + ')' : ''));
+        var rows = filas.slice(p * POR, (p + 1) * POR);
+        if (!filas.length) rows = [{ cells: ['Sin tickets en "Otro"'].concat(cols.map(function () { return ''; })) }];
+        if (p === paginas - 1) rows.push({ total: true, cells: [d.total.label].concat(sVals(d.total.v)) });
+        tabla(s, { title: '"Otro" de ' + R.etiquetasLargas[g] + ' · cumplimiento SLA y máximo por categoría', head1: [{ text: 'Categoría', o: { rowspan: 2, align: 'left' } }, { text: R.etiquetasLargas[g], o: { colspan: cols.length } }], head2: cols.map(function (c) { return { text: c }; }),
+          rows: rows, x: 0.4, y: 1.45, w: 8.75, colW: [3.55, 1.35, 1.25, 1.25, 1.35], h: 5.3, maxRowH: 0.3 });
+        if (p > 0) continue;
+        var cx = 9.4, cw = 3.5;
+        card(s, cx, 1.45, cw, 1.3, { label: '"Otro"', chip: g, value: miles(totalTk), unit: 'tickets resueltos', size: 22, sub: pct(base0 ? totalTk / base0 : null) + ' del total de ' + L[g] });
+        card(s, cx, 2.88, cw, 1.3, { label: 'Agrupa', chip: g, value: miles(d.filas.length), unit: d.filas.length === 1 ? 'categoría' : 'categorías', size: 22, sub: 'fuera de las ' + nPrinc + ' del reporte' });
+        if (d.filas[0]) card(s, cx, 4.31, cw, 1.3, { label: 'La más frecuente', chip: g, value: miles(d.filas[0].v.n), unit: d.filas[0].v.n === 1 ? 'ticket' : 'tickets', size: 22, sub: d.filas[0].label });
+        foot(s, 'Solo problemas FTTH en SGU (excluye cobranzas, clave WiFi, cambio de plan, mudanza y reubicación). SLA ≤ 24h, SLA > 72h y Máximo sobre tickets resueltos o cerrados.');
+      }
+    }
     function laminaCola(a, b) {
       var s = base('ATC · Tickets en cola: ' + L[a] + ' vs. resto del país');
       var fc = R.ftthCola || null;
@@ -478,7 +505,7 @@
       var POR = 17, paginas = Math.max(1, Math.ceil(filas.length / POR));
       var totalTk = d.total.v.n, base0 = fc && fc.grupos[g] ? fc.grupos[g].n : 0, nPrinc = fc ? fc.nPrincipales : 6;
       for (var p = 0; p < paginas; p++) {
-        var s = base('ATC · Desglose de "Otro": tiempo en cola por categoría' + (paginas > 1 ? '  (' + (p + 1) + '/' + paginas + ')' : ''));
+        var s = base('ATC · Tickets en cola SGU por categoría (Otro)' + (paginas > 1 ? '  (' + (p + 1) + '/' + paginas + ')' : ''));
         var rows = filas.slice(p * POR, (p + 1) * POR);
         if (!filas.length) rows = [{ cells: ['Sin tickets en "Otro"'].concat(cols.map(function () { return ''; })) }];
         if (p === paginas - 1) rows.push({ total: true, cells: [d.total.label].concat(cVals(d.total.v)) });
@@ -869,8 +896,13 @@
       var totalTk = tiempo ? d.total.v.n : d.total.v.creados;
       var base0 = esFtthOtro ? R.ftthTiempo.grupos[g].solucionados : (tiempo ? G[g].solucionados : G[g].creados);
       var nPrinc = esFtthOtro ? R.ftthTiempo.nPrincipales : (kind === 'tiempoGrupo' ? R.cfg.grupos.length : R.cfg.categorias.length);
+      var titBase = tipo === 'sgu' && g === 'sgu' && kind === 'tiempoCategoria'
+        ? 'ATC · Tiempo de resolución SGU por categoría (Otro)'
+        : (tipo === 'sgu' && g === 'sgu' && kind === 'tiempoGrupo'
+          ? 'ATC · Tiempo de resolución SGU por grupo técnico (Otro)'
+          : 'ATC · Desglose de "Otro": ' + def.titulo.charAt(0).toLowerCase() + def.titulo.slice(1));
       for (var p = 0; p < paginas; p++) {
-        var s = base('ATC · Desglose de "Otro": ' + def.titulo.charAt(0).toLowerCase() + def.titulo.slice(1) + (paginas > 1 ? '  (' + (p + 1) + '/' + paginas + ')' : ''));
+        var s = base(titBase + (paginas > 1 ? '  (' + (p + 1) + '/' + paginas + ')' : ''));
         var rows = filas.slice(p * POR, (p + 1) * POR);
         if (!filas.length) rows = [{ cells: ['Sin tickets en "Otro"'].concat(cols.map(function () { return ''; })) }];
         if (p === paginas - 1) rows.push({ total: true, cells: [d.total.label].concat(celdas(d.total.v)) });
@@ -906,18 +938,18 @@
       laminaResDia('pia', 'otras', 'ATC · Resueltos en el día: PIA vs. otras');
       laminaResSemana('pia', 'otras', 'ATC · Resueltos en la semana: PIA vs. otras');
       laminaResAcum('pia', 'otras', 'ATC · Resueltos hasta la fecha: PIA vs. otras');
-      laminaResSemDia('pia', 'otras', 'ATC · Resueltos en la semana vs. en el día: PIA vs. otras');
-    } else {
-      paginaIndicadores('sgu', 'pais', R.comparativos.sgu_pais, true);
+      laminaResSemDia('pia', 'otras', 'ATC · Resueltos en la semana vs. en el día: PIA vs. otras');  
+   } else {
       laminaMediana();
       laminaTiempo('sgu', 'pais', 'ATC · Tiempo de resolución: SGU vs. resto del país', leyendaPais, notaBrecha('sgu', 'pais'));
       laminaOtro('tiempoCategoria', 'sgu');
       laminaSlaMaxSgu();
+      laminaOtroSlaMaxSgu();
       laminaCola('sgu', 'pais');
       laminaOtroCola('sgu');
-      laminaCanal();
       laminaProdSGU();
       laminaOtro('productividad', 'sgu');
+      laminaCanal();
       laminaReinc();
       laminaDetalleReinc();
       laminaReinc(true);
@@ -928,6 +960,7 @@
       laminaResSemana('sgu', 'pais', 'ATC · Resueltos en la semana: SGU vs. país');
       laminaResAcum('sgu', 'pais', 'ATC · Resueltos hasta la fecha: SGU vs. país');
       laminaResSemDia('sgu', 'pais', 'ATC · Resueltos en la semana vs. en el día: SGU vs. país');
+      paginaIndicadores('sgu', 'pais', R.comparativos.sgu_pais, true);
     }
 
     /* numeración automática: n/total (se agrega al final, cuando ya se sabe cuántas láminas hay) */
