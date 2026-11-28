@@ -622,27 +622,31 @@
     }
 
     /* ---------- 9. Reincidencias ---------- */
-    var RI = R.reincidencia;
     function laminaReinc(gen) {
-      var RI = gen ? (R.reincidenciaGeneralPres || R.reincidenciaGeneral) : R.reincidencia;
+      var RF = R.reincidencia, RG = R.reincidenciaGeneral;
+      var RI = gen ? (R.reincidenciaGeneralPres || RG) : RF, D = gen ? RG : RF;
       var s = base(gen ? 'ATC · Reincidencias de clientes · todas las categorías' : 'ATC · Reincidencias de clientes FTTH en SGU');
-      card(s, 0.45, 1.45, 2.4, 1.15, { label: 'Abonados', chip: 'sgu', value: miles(RI.abonados), size: 24 });
-      card(s, 3.0, 1.45, 2.4, 1.15, { label: 'Tickets', chip: 'sgu', value: miles(RI.tickets), size: 24, sub: pct(RI.pct) + ' de ' + miles(RI.ftth) + ' seleccionados' });
-      txt(s, gen ? 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets en SGU durante el período (excluye a quienes solo reincidieron en categorías FTTH).' : 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets FTTH en SGU durante el período. Excluye Cobranzas Masivas, facturación y Tesorería Masivos' + (R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); }).length ? ' ni ' + R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); }).map(function (c) { return E.catCorta(c).toLowerCase(); }).join(', ') : '') + '.', { x: 0.45, y: 2.68, w: 4.95, h: 0.56, fontSize: 8.5, color: C.muted });
-      var cats = Object.keys(RI.porCategoria).sort(function (x, y) { return RI.porCategoria[y] - RI.porCategoria[x]; }).slice(0, 10);
+      var subAb = gen ? miles(RF.abonados) + ' + ' + miles(Math.max(0, RG.abonados - RF.abonados)) : '';
+      var subTk = gen
+        ? miles(RF.tickets) + ' + ' + miles(Math.max(0, RG.tickets - RF.tickets)) + ' · ' + pct(RG.pct) + ' de ' + miles(RG.ftth)
+        : pct(RF.pct) + ' de ' + miles(RF.ftth) + ' seleccionados';
+      card(s, 0.45, 1.45, 2.4, 1.15, { label: 'Abonados', chip: 'sgu', value: miles(D.abonados), size: 24, sub: subAb });
+      card(s, 3.0, 1.45, 2.4, 1.15, { label: 'Tickets', chip: 'sgu', value: miles(D.tickets), size: 24, sub: subTk });
+      txt(s, gen ? 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets de cualquier categoría en SGU durante el período. En la tabla siguiente se excluyen quienes solo reincidieron en FTTH.' : 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets FTTH en SGU durante el período. Excluye Cobranzas Masivas, facturación y Tesorería Masivos' + (R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); }).length ? ' ni ' + R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); }).map(function (c) { return E.catCorta(c).toLowerCase(); }).join(', ') : '') + '.', { x: 0.45, y: 2.68, w: 4.95, h: 0.56, fontSize: 8.5, color: C.muted });
+      var cats = Object.keys(D.porCategoria).sort(function (x, y) { return D.porCategoria[y] - D.porCategoria[x]; }).slice(0, 10);
       txt(s, 'Categorías de los tickets reincidentes', { x: 0.45, y: 3.3, w: 5, h: 0.28, fontSize: 10, bold: true });
-      if (cats.length) s.addChart(pptx.ChartType.bar, [{ name: 'Tickets', labels: cats, values: cats.map(function (c) { return RI.porCategoria[c]; }) }], {
+      if (cats.length) s.addChart(pptx.ChartType.bar, [{ name: 'Tickets', labels: cats, values: cats.map(function (c) { return D.porCategoria[c]; }) }], {
         x: 0.35, y: 3.6, w: 5.1, h: 3.2, barDir: 'bar', chartColors: [C.purple], showValue: true, dataLabelColor: C.ink, dataLabelFontSize: 8, dataLabelFontFace: FONT, dataLabelPosition: 'outEnd',
         catAxisLabelFontSize: 8, catAxisLabelFontFace: FONT, catAxisLabelColor: C.ink, catAxisOrientation: 'maxMin', valAxisHidden: true, valGridLine: { style: 'none' }, barGapWidthPct: 45
       });
-      var maxTk = RI.detalle.reduce(function (m, d) { return Math.max(m, d.tickets.length); }, 0);
-      var top = RI.detalle.filter(function (d) { return d.tickets.length === maxTk; })[0], dePIA = 0;
-      RI.detalle.forEach(function (d) { d.tickets.forEach(function (t) { if (t.pia) dePIA++; }); });
+      var maxTk = D.detalle.reduce(function (m, d) { return Math.max(m, d.tickets.length); }, 0);
+      var top = D.detalle.filter(function (d) { return d.tickets.length === maxTk; })[0], dePIA = 0;
+      D.detalle.forEach(function (d) { d.tickets.forEach(function (t) { if (t.pia) dePIA++; }); });
       var principal = cats[0];
       var hall = [
-        principal ? principal + ' concentra ' + miles(RI.porCategoria[principal]) + ' de los ' + miles(RI.tickets) + ' tickets reincidentes (' + pct(RI.porCategoria[principal] / RI.tickets) + ').' : 'Sin reincidencias en el período.',
+        principal ? principal + ' concentra ' + miles(D.porCategoria[principal]) + ' de los ' + miles(D.tickets) + ' tickets reincidentes (' + pct(D.porCategoria[principal] / D.tickets) + ').' : 'Sin reincidencias en el período.',
         top ? top.nombre + ' (cuenta ' + top.cuenta + ') es el abonado con más tickets: ' + top.tickets.length + ' (' + top.categorias.join(', ') + ').' : '',
-        miles(dePIA) + ' de los ' + miles(RI.tickets) + ' tickets reincidentes los creó el PIA (' + pct(RI.tickets ? dePIA / RI.tickets : null) + '); el resto, otras unidades.'
+        miles(dePIA) + ' de los ' + miles(D.tickets) + ' tickets reincidentes los creó el PIA (' + pct(D.tickets ? dePIA / D.tickets : null) + '); el resto, otras unidades.'
       ];
       txt(s, 'Hallazgos', { x: 5.9, y: 1.45, w: 6, h: 0.3, fontSize: 11, bold: true });
       hall = hall.filter(Boolean);
@@ -654,7 +658,6 @@
         txt(s, hx, { x: 6.62, y: y - 0.08, w: 6.15, h: 1.0, fontSize: 10, valign: 'middle' });
       });
     }
-
     function laminaDetalleReinc(gen) {
       var RI = gen ? (R.reincidenciaGeneralPres || R.reincidenciaGeneral) : R.reincidencia;
       var LINE = 0.148, CAP = 4.75;
@@ -692,12 +695,16 @@
           rows: rows, x: 0.4, y: 1.45, w: 8.75, colW: [0.45, 2.55, 0.9, 0.9, 2.5, 1.45], rowHs: hs, fontSize: 7
         });
         var cx = 9.4, cw = 3.5, ch = 1.18, gy = 0.13, y = 1.45;
-        var pReinc = cliTot ? RI.abonados / cliTot : null;
+        var RF = R.reincidencia, RG = R.reincidenciaGeneral, D = gen ? RG : RF;
+        var pReinc = cliTot ? D.abonados / cliTot : null;
+        var subRec = gen
+          ? miles(RF.abonados) + ' + ' + miles(Math.max(0, RG.abonados - RF.abonados)) + ' · ' + miles(RG.tickets) + ' tickets'
+          : 'con 2 o más tickets · ' + miles(RI.tickets) + ' tickets';
         card(s, cx, y, cw, ch, { label: 'Reincidencia de clientes', chip: 'sgu', value: pct(pReinc), size: 22, sub: 'por cada 100 clientes, ' + (pReinc === null ? 0 : Math.round(pReinc * 100)) + ' reinciden' });
-        card(s, cx, y + (ch + gy), cw, ch, { label: 'Clientes que reinciden', chip: 'sgu', value: miles(RI.abonados), size: 20, sub: 'con 2 o más tickets · ' + miles(RI.tickets) + ' tickets' });
+        card(s, cx, y + (ch + gy), cw, ch, { label: 'Clientes que reinciden', chip: 'sgu', value: miles(D.abonados), size: 20, sub: subRec });
         card(s, cx, y + 2 * (ch + gy), cw, ch, { label: 'Clientes atendidos', chip: 'sgu', value: miles(cliTot), size: 20, sub: 'clientes distintos con ticket SGU' });
         card(s, cx, y + 3 * (ch + gy), cw, ch, { label: 'Tickets del alcance', chip: 'sgu', value: miles(totAlc), size: 20, sub: sinNom ? miles(sinNom) + ' sin nombre de cliente (no cuentan)' : 'todos con nombre de cliente' });
-        foot(s, gen ? 'Excluye clientes que solo reincidieron con categorías FTTH. Ordenado por cantidad de tickets (mayor cantidad al final en orden alfabético).' : 'FTTH excluye Cobranzas Masivas, facturación y Tesorería Masivos. Ordenado por cantidad de tickets (mayor cantidad al final en orden alfabético).');
+        foot(s, gen ? 'Excluye de la tabla clientes que solo reincidieron con categorías FTTH. Ordenado por cantidad de tickets (mayor cantidad al final en orden alfabético).' : 'FTTH excluye Cobranzas Masivas, facturación y Tesorería Masivos. Ordenado por cantidad de tickets (mayor cantidad al final en orden alfabético).');
       });
     }
 
