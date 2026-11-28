@@ -506,7 +506,7 @@
       P.solucionados = L.filter(function (t) { return t.res; }).length;
       P.tiempo = modaPromedio(L.filter(function (t) { return t.res && t.dur !== null; }).map(function (t) { return t.dur; }), cfg.slaHoras);
       var sinResL = L.filter(function (t) { return !t.res; });
-      P.cola = modaPromedio(sinResL.map(function (t) { return Math.max(0, Math.round((FD - t.raw.apertura) * 86400)); }), slaH);
+      P.cola = modaPromedio(sinResL.map(function (t) { return Math.max(0, Math.round((FD - t.raw.apertura) * 86400)); }), cfg.slaHoras);
       P.cola.pct = P.creados ? sinResL.length / P.creados : null;
       /* casos borde: lo que la mediana no recoge (cola > 72 h, caso máximo, pendientes) */
       var rsB = L.filter(function (t) { return t.res && t.dur !== null; });
@@ -848,6 +848,8 @@
         grupos[g] = { creados: Lf.length, solucionados: sol, pctSol: Lf.length ? sol / Lf.length : null, tiempo: mp };
       });
       filas.push(tot);
+      var rsFtthSgu = listas.sgu.filter(function (t) { return t.res && t.dur !== null; });
+      var maxTkSgu = rsFtthSgu.reduce(function (a, t) { return !a || t.dur > a.dur ? t : a; }, null);
       var otroSguL = listas.sgu.filter(function (t) { return ftthPrincK.indexOf(t.catK) < 0; });
       var orden = [], por = {};
       otroSguL.forEach(function (t) {
@@ -862,7 +864,12 @@
       }).filter(function (r) { return r.v.n > 0; }).sort(function (a, b) { return b.orden - a.orden || a.label.localeCompare(b.label, 'es'); });
       var otroTotV = modaPromedio(otroSguL.filter(function (t) { return t.res && t.dur !== null; }).map(function (t) { return t.dur; }), slaH);
       otroTotV.texto = celdaTiempo(otroTotV, true); colsMP(otroTotV);
-      return { filas: filas, grupos: grupos, otroSgu: { filas: otroFilas, total: { label: 'Total "Otro"', total: true, v: otroTotV } }, nPrincipales: FTTH_PRINC.length };
+      return {
+        filas: filas, grupos: grupos,
+        maxSgu: maxTkSgu ? { id: maxTkSgu.id, dur: maxTkSgu.dur, cat: maxTkSgu.cat } : null,
+        otroSgu: { filas: otroFilas, total: { label: 'Total "Otro"', total: true, v: otroTotV } },
+        nPrincipales: FTTH_PRINC.length
+      };
     })();
 
     /* --- tabla 5.3 --- */
@@ -1329,7 +1336,7 @@ resumenGrupos[g] = {
       ventana: { desde: fmtDate(wIni), hasta: fmtDate(wFin - 1), corta: partsFromSerial(wIni).d + '–' + fmtDM(wFin - 1) },
       etiquetas: ETIQUETAS, etiquetasLargas: ETIQUETAS_LARGAS,
       fijos: fijos, g: resumenGrupos, comparativos: comparativos,
-      tiempoCategoria: tiempoCategoria, ftthTiempo: ftthTiempo, tiempoGrupo: tiempoGrupo, productividad: productividad, otros: otros, clientesReinc: clientesReinc,
+      tiempoCategoria: tiempoCategoria, colaCategoria: colaCategoria, ftthTiempo: ftthTiempo, tiempoGrupo: tiempoGrupo, productividad: productividad, otros: otros, clientesReinc: clientesReinc,
       reincidencia: porGrupo.sgu.reinc,
       reincidenciaGeneral: porGrupo.sgu.reincGen,
       revision: { pendientes: colaRevision, revisados: revisadosLista, total: colaRevision.length + revisadosLista.length },

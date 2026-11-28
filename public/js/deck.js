@@ -388,6 +388,40 @@
         card(s, cx, y + 3 * (ch + gy), cw, ch, { label: 'Promedio', chip: b, value: fmtD(G[b].prom), size: 18, sub: cmp && cmp.ganador ? 'Diferencia: ' + cmp.valor + ' a favor de ' + L[cmp.ganador] : '' });
       }
     }
+    function laminaSlaMaxSgu() {
+      var s = base('ATC · SLA y máximo por categoría FTTH: SGU');
+      var ftth = R.ftthTiempo || null;
+      var fuente = ftth ? ftth.filas : R.tiempoCategoria;
+      var info = ftth ? ftth.grupos.sgu : G.sgu;
+      var cols = ['Tickets resueltos', 'SLA ≤ 24h', 'SLA > 72h', 'Máximo'];
+      var h = {
+        head1: [{ text: 'Categoría', o: { rowspan: 2, align: 'left' } }, { text: R.etiquetasLargas.sgu, o: { colspan: cols.length } }],
+        head2: cols.map(function (c) { return { text: c }; })
+      };
+      var sVals = function (mp) {
+        if (!mp || !mp.n) return ['-', '-', '-', '-'];
+        var bk = mp.buckets || { b8: 0, b24: 0, bMas: 0 };
+        return [E.tickets(mp.n), pct((bk.b8 + bk.b24) / mp.n), pct(bk.bMas / mp.n), fmtD(mp.max)];
+      };
+      var rows = fuente.map(function (r) { return { total: r.total, cells: [r.label].concat(sVals(r.sgu)) }; });
+      var yEnd = tabla(s, { title: 'Cumplimiento SLA y tiempo máximo por categoría · SGU', head1: h.head1, head2: h.head2, rows: rows, x: 0.4, y: 1.45, w: 8.75, colW: [3.35, 1.35, 1.25, 1.25, 1.55], h: 4.65, maxRowH: 0.31 });
+      var t = info.tiempo || { n: 0, buckets: { b8: 0, b24: 0, bMas: 0 }, max: null };
+      var bk = t.buckets || { b8: 0, b24: 0, bMas: 0 }, n24 = bk.b8 + bk.b24, n72 = bk.bMas;
+      var top72 = fuente.filter(function (r) { return !r.total && !r.otro && r.sgu && r.sgu.n; })
+        .sort(function (a, b) { return (b.sgu.buckets.bMas / b.sgu.n) - (a.sgu.buckets.bMas / a.sgu.n); })[0];
+      var notaSla = t.n
+        ? 'En SGU, el ' + pct(n24 / t.n) + ' de los problemas FTTH resueltos se atendió en ≤ 24h y el ' + pct(n72 / t.n) + ' tardó > 72h' +
+          (top72 && top72.sgu.buckets.bMas ? '; la mayor proporción > 72h está en ' + E.catCorta(top72.label) + ' (' + pct(top72.sgu.buckets.bMas / top72.sgu.n) + ').' : '.')
+        : 'Sin tickets resueltos en el período.';
+      note(s, 0.4, yEnd + 0.12, 8.75, 0.5, notaSla);
+      foot(s, 'Solo problemas FTTH en SGU (excluye cobranzas, clave WiFi, cambio de plan, mudanza y reubicación). SLA ≤ 24h, SLA > 72h y Máximo sobre tickets resueltos o cerrados.');
+      var cx = 9.4, cw = 3.5, ch = 1.18, gy = 0.13, y = 1.45;
+      var mx = ftth && ftth.maxSgu ? ftth.maxSgu : (G.sgu.bordes ? G.sgu.bordes.max : null);
+      card(s, cx, y, cw, ch, { label: 'Resueltos', chip: 'sgu', value: pct(info.pctSol), unit: miles(info.solucionados) + ' de ' + miles(info.creados), sub: 'problemas FTTH analizados en SGU', size: 20 });
+      card(s, cx, y + (ch + gy), cw, ch, { label: 'SLA ≤ 24h', chip: 'sgu', value: t.n ? pct(n24 / t.n) : '-', unit: t.n ? miles(n24) + ' de ' + miles(t.n) : '', sub: 'tickets resueltos en 24 horas o menos', size: 20 });
+      card(s, cx, y + 2 * (ch + gy), cw, ch, { label: 'SLA > 72h', chip: 'sgu', value: t.n ? pct(n72 / t.n) : '-', unit: t.n ? miles(n72) + ' de ' + miles(t.n) : '', sub: 'tickets resueltos en más de 72 horas', size: 20 });
+      card(s, cx, y + 3 * (ch + gy), cw, ch, { label: 'Tiempo máximo', chip: 'sgu', value: t.n ? fmtD(t.max) : '-', sub: mx ? E.catCorta(mx.cat) + ' - ' + mx.id : '', size: 18 });
+    }
     function laminaCola(a, b) {
       var s = base('ATC · Tickets en cola: ' + L[a] + ' vs. resto del país');
       var h = segHead(a, b, 'Categoría', ['En cola', 'Mediana', 'SLA ≤ 24h', 'SLA > 72h']);
@@ -825,6 +859,7 @@
       laminaMediana();
       laminaTiempo('sgu', 'pais', 'ATC · Tiempo de resolución: SGU vs. resto del país', leyendaPais, notaBrecha('sgu', 'pais'));
       laminaOtro('tiempoCategoria', 'sgu');
+      laminaSlaMaxSgu();
       laminaCola('sgu', 'pais');
       laminaCanal();
       laminaProdSGU();
