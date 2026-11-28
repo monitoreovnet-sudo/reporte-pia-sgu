@@ -871,6 +871,37 @@
         nPrincipales: FTTH_PRINC.length
       };
     })();
+    var ftthCola = (function () {
+      var esperaDe = function (t) { return Math.max(0, Math.round((FD - t.raw.apertura) * 86400)); };
+      var listas = {};
+      GRUPOS.forEach(function (g) { listas[g] = porGrupo[g].lista.filter(entraFtthTiempo); });
+      var filas = FTTH_PRINC.map(function (lab, i) {
+        var row = { label: lab };
+        GRUPOS.forEach(function (g) {
+          row[g] = modaPromedio(listas[g].filter(function (t) { return t.catK === ftthPrincK[i] && !t.res; }).map(esperaDe), slaH);
+          colsMP(row[g]);
+        });
+        return row;
+      });
+      var otro = { label: 'Otro', otro: true };
+      GRUPOS.forEach(function (g) {
+        otro[g] = modaPromedio(listas[g].filter(function (t) { return ftthPrincK.indexOf(t.catK) < 0 && !t.res; }).map(esperaDe), slaH);
+        colsMP(otro[g]);
+      });
+      filas.push(otro);
+      var tot = { label: 'Total', total: true }, grupos = {};
+      GRUPOS.forEach(function (g) {
+        var Lf = listas[g], sinRes = Lf.filter(function (t) { return !t.res; });
+        var mp = modaPromedio(sinRes.map(esperaDe), slaH);
+        mp.pct = Lf.length ? sinRes.length / Lf.length : null;
+        mp.creados = Lf.length;
+        colsMP(mp);
+        tot[g] = Object.assign({}, mp);
+        grupos[g] = mp;
+      });
+      filas.push(tot);
+      return { filas: filas, grupos: grupos };
+    })();
 
     /* --- tabla 5.3 --- */
     function cr(L) { return { creados: L.length, solucionados: L.filter(function (t) { return t.res; }).length }; }
@@ -1336,7 +1367,7 @@ resumenGrupos[g] = {
       ventana: { desde: fmtDate(wIni), hasta: fmtDate(wFin - 1), corta: partsFromSerial(wIni).d + '–' + fmtDM(wFin - 1) },
       etiquetas: ETIQUETAS, etiquetasLargas: ETIQUETAS_LARGAS,
       fijos: fijos, g: resumenGrupos, comparativos: comparativos,
-      tiempoCategoria: tiempoCategoria, colaCategoria: colaCategoria, ftthTiempo: ftthTiempo, tiempoGrupo: tiempoGrupo, productividad: productividad, otros: otros, clientesReinc: clientesReinc,
+      tiempoCategoria: tiempoCategoria, colaCategoria: colaCategoria, ftthTiempo: ftthTiempo, ftthCola: ftthCola, tiempoGrupo: tiempoGrupo, productividad: productividad, otros: otros, clientesReinc: clientesReinc,
       reincidencia: porGrupo.sgu.reinc,
       reincidenciaGeneral: porGrupo.sgu.reincGen,
       revision: { pendientes: colaRevision, revisados: revisadosLista, total: colaRevision.length + revisadosLista.length },

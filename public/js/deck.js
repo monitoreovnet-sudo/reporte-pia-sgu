@@ -207,9 +207,11 @@
         txt(s, m[1], { x: mx + 0.03, y: ty + 0.48, w: qw - 0.06, h: 0.48, fontSize: 16, bold: true, color: C.purple, align: 'center', valign: 'middle', fit: 'shrink' });
         txt(s, m[2], { x: mx + 0.03, y: ty + 1.04, w: qw - 0.06, h: 0.28, fontSize: 6.2, color: C.muted, align: 'center', valign: 'middle', fit: 'shrink' });
       });
+      var colaS = R.ftthCola ? R.ftthCola.grupos.sgu : G.sgu.cola;
+      var colaP = R.ftthCola ? R.ftthCola.grupos.pais : G.pais.cola;
       [
-        ['COLA SGU', G.sgu.cola],
-        ['COLA PAÍS', G.pais.cola]
+        ['COLA SGU', colaS],
+        ['COLA PAÍS', colaP]
       ].forEach(function (m, i) {
         var cx = lx + hw + 0.17 + i * (qw + gSub), cl = m[1] || { n: 0, pct: null, mediana: null, buckets: { bMas: 0 } };
         var bMas = cl.buckets ? cl.buckets.bMas : 0;
@@ -424,6 +426,7 @@
     }
     function laminaCola(a, b) {
       var s = base('ATC · Tickets en cola: ' + L[a] + ' vs. resto del país');
+      var fc = R.ftthCola || null;
       var h = segHead(a, b, 'Categoría', ['En cola', 'Mediana', 'SLA ≤ 24h', 'SLA > 72h']);
       var cVals = function (mp) {
         if (!mp || !mp.n) return ['-', '-', '-', '-'];
@@ -435,27 +438,31 @@
           pct(bk.bMas / mp.n)
         ];
       };
-      var rows = (R.colaCategoria || []).map(function (r) { return { total: r.total, cells: [r.label].concat(cVals(r[a]), cVals(r[b])) }; });
+      var fuente = fc ? fc.filas : (R.colaCategoria || []);
+      var rows = fuente.map(function (r) { return { total: r.total, cells: [r.label].concat(cVals(r[a]), cVals(r[b])) }; });
       if (!rows.length) rows = [{ cells: ['Sin datos de cola (actualice engine.js)', '-', '-', '-', '-', '-', '-', '-', '-'] }];
       var w0 = 2.05, rem = 8.75 - w0, wts = [1.05, 1.0, 0.75, 0.75], sumW = 7.1, cwC = [w0];
       for (var g = 0; g < 2; g++) wts.forEach(function (w) { cwC.push(Math.round((rem * w / sumW) * 1000) / 1000); });
       var yEnd = tabla(s, { title: 'Tiempo en cola (sin resolver) por categoría', head1: h.head1, head2: h.head2, rows: rows, x: 0.4, y: 1.45, w: 8.75, colW: cwC, fontSize: 7, h: 4.65, maxRowH: 0.31 });
       var vacio = { n: 0, pct: null, mediana: null, buckets: { b8: 0, b24: 0, bMas: 0 } };
-      var CA = G[a].cola || vacio, CB = G[b].cola || vacio;
+      var CA = (fc ? fc.grupos[a] : G[a].cola) || vacio, CB = (fc ? fc.grupos[b] : G[b].cola) || vacio;
+      var creA = fc && CA.creados != null ? CA.creados : G[a].creados;
+      var creB = fc && CB.creados != null ? CB.creados : G[b].creados;
       var notaCola = !CA.n && !CB.n
-        ? 'No hay tickets sin resolver en el período.'
-        : L[a] + ' mantiene en cola el ' + pct(CA.pct) + ' de lo creado (' + miles(CA.n) + ' de ' + miles(G[a].creados) + (CA.n ? ', espera mediana ' + fmtD(CA.mediana) : '') + '); ' +
-          (b === 'pais' ? 'el país' : L[b]) + ', el ' + pct(CB.pct) + ' (' + miles(CB.n) + ' de ' + miles(G[b].creados) + (CB.n ? ', espera mediana ' + fmtD(CB.mediana) : '') + ').';
+        ? 'No hay tickets FTTH sin resolver en el período.'
+        : L[a] + ' mantiene en cola el ' + pct(CA.pct) + ' de lo creado (' + miles(CA.n) + ' de ' + miles(creA) + (CA.n ? ', espera mediana ' + fmtD(CA.mediana) : '') + '); ' +
+          (b === 'pais' ? 'el país' : L[b]) + ', el ' + pct(CB.pct) + ' (' + miles(CB.n) + ' de ' + miles(creB) + (CB.n ? ', espera mediana ' + fmtD(CB.mediana) : '') + ').';
       note(s, 0.4, yEnd + 0.12, 8.75, 0.5, notaCola);
-      foot(s, 'En cola: tickets con estado distinto de Resuelto o Cerrado. Espera: desde su apertura hasta la fecha de corte (' + R.corteTxt + '). Mediana: 50% espera menos. SLA ≤ 24h y SLA > 72h sobre los tickets en cola.');
+      foot(s, (fc ? 'Solo problemas FTTH (excluye cobranzas, clave WiFi, cambio de plan, mudanza y reubicación). ' : '') + 'En cola: estado distinto de Resuelto o Cerrado. Espera: desde apertura hasta corte (' + R.corteTxt + '). Mediana: 50% espera menos. SLA ≤ 24h y > 72h sobre tickets en cola.');
       var cx = 9.4, cw = 3.5, ch = 1.18, gy = 0.13, y = 1.45;
       var slaEspera = function (cl) {
         if (!cl || !cl.n) return 'sin tickets en cola';
         var bk = cl.buckets || { b8: 0, b24: 0, bMas: 0 }, n24 = bk.b8 + bk.b24, n72 = bk.bMas;
         return 'SLA ≤ 24h: ' + pct(n24 / cl.n) + ' (' + miles(n24) + ')\nSLA > 72h: ' + pct(n72 / cl.n) + ' (' + miles(n72) + ')';
       };
-      card(s, cx, y, cw, ch, { label: 'En cola', chip: a, value: miles(CA.n), unit: 'tickets (' + pct(CA.pct) + ')', sub: 'de ' + miles(G[a].creados) + ' tickets creados en el período', size: 20 });
-      card(s, cx, y + (ch + gy), cw, ch, { label: 'En cola', chip: b, value: miles(CB.n), unit: 'tickets (' + pct(CB.pct) + ')', sub: 'de ' + miles(G[b].creados) + ' tickets creados en el período', size: 20 });
+      var subBase = fc ? 'problemas FTTH analizados en el período' : 'tickets creados en el período';
+      card(s, cx, y, cw, ch, { label: 'En cola', chip: a, value: miles(CA.n), unit: 'tickets (' + pct(CA.pct) + ')', sub: 'de ' + miles(creA) + ' ' + subBase, size: 20 });
+      card(s, cx, y + (ch + gy), cw, ch, { label: 'En cola', chip: b, value: miles(CB.n), unit: 'tickets (' + pct(CB.pct) + ')', sub: 'de ' + miles(creB) + ' ' + subBase, size: 20 });
       card(s, cx, y + 2 * (ch + gy), cw, ch, { label: 'Mediana de espera', chip: a, value: CA.n ? fmtD(CA.mediana) : '-', size: 18, sub: slaEspera(CA) });
       card(s, cx, y + 3 * (ch + gy), cw, ch, { label: 'Mediana de espera', chip: b, value: CB.n ? fmtD(CB.mediana) : '-', size: 18, sub: slaEspera(CB) });
     }
