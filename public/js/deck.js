@@ -95,7 +95,7 @@
         rows.push(r.cells.map(function (c, j) {
           var ct = o.colsTotal && o.colsTotal.indexOf(j) >= 0;
           var cv = c !== null && typeof c === 'object' ? c : { text: c };
-          return { text: String(cv.text), options: { fill: { color: ct ? C.total : fill }, bold: !!(r.total || ct || cv.bold || (j === 0 && r.bold)), align: j === 0 ? 'left' : 'center', color: cv.color || C.ink } };
+          return { text: String(cv.text), options: { fill: { color: ct ? C.total : fill }, bold: !!(r.total || ct || cv.bold || (j === 0 && r.bold)), align: (o.align && o.align[j]) || (j === 0 ? 'left' : 'center'), color: cv.color || C.ink } };
         }));
       });
       var nHead = rows.length - o.rows.length;
@@ -466,6 +466,32 @@
       card(s, cx, y + 2 * (ch + gy), cw, ch, { label: 'Mediana de espera', chip: a, value: CA.n ? fmtD(CA.mediana) : '-', size: 18, sub: slaEspera(CA) });
       card(s, cx, y + 3 * (ch + gy), cw, ch, { label: 'Mediana de espera', chip: b, value: CB.n ? fmtD(CB.mediana) : '-', size: 18, sub: slaEspera(CB) });
     }
+    function laminaOtroCola(g) {
+      var fc = R.ftthCola, d = (fc && fc.otroSgu) || { filas: [], total: { label: 'Total "Otro"', total: true, v: { n: 0 } } };
+      var cols = ['En cola', 'Mediana', 'SLA ≤ 24h', 'SLA > 72h'];
+      var cVals = function (mp) {
+        if (!mp || !mp.n) return ['-', '-', '-', '-'];
+        var bk = mp.buckets || { b8: 0, b24: 0, bMas: 0 };
+        return [E.tickets(mp.n), fmtD(mp.mediana), pct((bk.b8 + bk.b24) / mp.n), pct(bk.bMas / mp.n)];
+      };
+      var filas = d.filas.map(function (r) { return { cells: [r.label].concat(cVals(r.v)) }; });
+      var POR = 17, paginas = Math.max(1, Math.ceil(filas.length / POR));
+      var totalTk = d.total.v.n, base0 = fc && fc.grupos[g] ? fc.grupos[g].n : 0, nPrinc = fc ? fc.nPrincipales : 6;
+      for (var p = 0; p < paginas; p++) {
+        var s = base('ATC · Desglose de "Otro": tiempo en cola por categoría' + (paginas > 1 ? '  (' + (p + 1) + '/' + paginas + ')' : ''));
+        var rows = filas.slice(p * POR, (p + 1) * POR);
+        if (!filas.length) rows = [{ cells: ['Sin tickets en "Otro"'].concat(cols.map(function () { return ''; })) }];
+        if (p === paginas - 1) rows.push({ total: true, cells: [d.total.label].concat(cVals(d.total.v)) });
+        tabla(s, { title: '"Otro" de ' + R.etiquetasLargas[g] + ' · tiempo en cola por categoría', head1: [{ text: 'Categoría', o: { rowspan: 2, align: 'left' } }, { text: R.etiquetasLargas[g], o: { colspan: cols.length } }], head2: cols.map(function (c) { return { text: c }; }),
+          rows: rows, x: 0.4, y: 1.45, w: 8.75, colW: [3.55, 1.35, 1.45, 1.2, 1.2], h: 5.3, maxRowH: 0.3 });
+        if (p > 0) continue;
+        var cx = 9.4, cw = 3.5;
+        card(s, cx, 1.45, cw, 1.3, { label: '"Otro"', chip: g, value: miles(totalTk), unit: 'tickets en cola', size: 22, sub: pct(base0 ? totalTk / base0 : null) + ' del total en cola de ' + L[g] });
+        card(s, cx, 2.88, cw, 1.3, { label: 'Agrupa', chip: g, value: miles(d.filas.length), unit: d.filas.length === 1 ? 'categoría' : 'categorías', size: 22, sub: 'fuera de las ' + nPrinc + ' del reporte' });
+        if (d.filas[0]) card(s, cx, 4.31, cw, 1.3, { label: 'La más frecuente', chip: g, value: miles(d.filas[0].v.n), unit: d.filas[0].v.n === 1 ? 'ticket' : 'tickets', size: 22, sub: d.filas[0].label });
+        foot(s, 'Solo problemas FTTH en cola (excluye cobranzas, clave WiFi, cambio de plan, mudanza y reubicación). Espera: desde apertura hasta corte (' + R.corteTxt + ').');
+      }
+    }
     var slaL = Number(R.slaHoras) || 24;
     var leyP = [];
     if (mKeys.indexOf('moda') >= 0) leyP.push('Moda: tiempo más repetido (2 o más tickets), redondeado a la hora; si hay empate, menor - mayor');
@@ -501,22 +527,25 @@
     function notaGestion(s, x, y, w, h) {
       var Gs = F.irSGU.gestion, pc = function (n, d) { return d ? pct(n / d) : '-'; };
       box(s, x, y, w, h);
-      var T = function (t) { return { text: t, options: { bold: true, color: C.purple, fontSize: 12.5, breakLine: true, paraSpaceBefore: 9 } }; };
-      var S = function (t) { return { text: t, options: { bold: true, color: C.hot, fontSize: 8.5, breakLine: true, paraSpaceBefore: 6 } }; };
-      var Li = function (a, b) { return [{ text: a + ': ', options: { bold: true, color: C.ink, fontSize: 10 } }, { text: b, options: { color: C.ink, fontSize: 10, breakLine: true, paraSpaceBefore: 2 } }]; };
       var esc = Gs.escPIA === null ? 'sin dato (vuelva a cargar el GLPI con la columna "Asignado a - Técnico")' : pc(Gs.escPIA, Gs.sgu) + ' de los tickets SGU (' + miles(Gs.escPIA) + ' de ' + miles(Gs.sgu) + ')';
-      var runs = [T('GESTIÓN PIA'), S('GENERAN TICKET')]
+      var S = function (t) { return { text: '❖ ' + t, options: { bold: true, color: C.hot, fontSize: 8.5, breakLine: true, paraSpaceBefore: 6 } }; };
+      var Li = function (a, b) { return [{ text: '○  ' + a + ': ', options: { bold: true, color: C.ink, fontSize: 9.5 } }, { text: b, options: { color: C.ink, fontSize: 9.5, breakLine: true, paraSpaceBefore: 2 } }]; };
+      txt(s, 'GESTIÓN PIA', { x: x + 0.14, y: y + 0.1, w: w - 0.28, h: 0.28, fontSize: 12.5, bold: true, color: C.purple, align: 'center', valign: 'middle' });
+      var rPia = [S('GENERAN TICKET')]
         .concat(Li('Creados', pc(Gs.pia, Gs.sgu) + ' de los tickets SGU (' + miles(Gs.pia) + ' de ' + miles(Gs.sgu) + ')'))
         .concat(Li('Escalados', esc))
         .concat([S('NO GENERAN TICKET')])
         .concat(Li('Resueltos en 1er. contacto', miles(F.fcr.n) + ' casos'))
-        .concat(Li('Estatus de un reporte', miles(F.estatus) + ' casos'))
-        .concat([T('GESTIÓN OTRAS UNIDADES')])
+        .concat(Li('Estatus de un reporte', miles(F.estatus) + ' casos'));
+      rPia[0].options.paraSpaceBefore = 0;
+      txt(s, rPia, { x: x + 0.14, y: y + 0.42, w: w - 0.28, h: 1.75, valign: 'top', fit: 'shrink', fontFace: FONT });
+      txt(s, 'GESTIÓN OTRAS UNIDADES', { x: x + 0.14, y: y + 2.22, w: w - 0.28, h: 0.28, fontSize: 12.5, bold: true, color: C.purple, align: 'center', valign: 'middle' });
+      var rOtr = []
         .concat(Li('Creados', pc(Gs.otras, Gs.sgu) + ' de los tickets SGU (' + miles(Gs.otras) + ' de ' + miles(Gs.sgu) + ')'))
         .concat(Li('Escalados a Contratista San Agustín', pc(Gs.escCSA, Gs.otras) + ' de los tickets (' + miles(Gs.escCSA) + ' de ' + miles(Gs.otras) + ')'))
         .concat(Li('Escalados a otras unidades', pc(Gs.escOtrasU, Gs.otras) + ' de los tickets (' + miles(Gs.escOtrasU) + ' de ' + miles(Gs.otras) + ')'));
-      runs[0].options.paraSpaceBefore = 0;
-      txt(s, runs, { x: x + 0.14, y: y + 0.08, w: w - 0.28, h: h - 0.16, valign: 'top', fit: 'shrink', fontFace: FONT });
+      rOtr[0].options.paraSpaceBefore = 0;
+      txt(s, rOtr, { x: x + 0.14, y: y + 2.54, w: w - 0.28, h: h - 2.64, valign: 'top', fit: 'shrink', fontFace: FONT });
     }
     function laminaCanal() {
       var s = base('ATC · Canal de creación de casos SGU - GLPI');
@@ -568,18 +597,19 @@
     /* ---------- 9. Reincidencias ---------- */
     var RI = R.reincidencia;
     function laminaReinc(gen) {
-      var RI = gen ? R.reincidenciaGeneral : R.reincidencia;
-      var s = base(gen ? 'ATC · Reincidencias de clientes · todas las categorías' : 'ATC · Reincidencias de clientes FTTH');
+      var RI = gen ? (R.reincidenciaGeneralPres || R.reincidenciaGeneral) : R.reincidencia;
+      var s = base(gen ? 'ATC · Reincidencias de clientes · todas las categorías' : 'ATC · Reincidencias de clientes FTTH en SGU');
       card(s, 0.45, 1.45, 2.4, 1.15, { label: 'Abonados', chip: 'sgu', value: miles(RI.abonados), size: 24 });
       card(s, 3.0, 1.45, 2.4, 1.15, { label: 'Tickets', chip: 'sgu', value: miles(RI.tickets), size: 24, sub: pct(RI.pct) + ' de ' + miles(RI.ftth) + ' seleccionados' });
-      txt(s, gen ? 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets de cualquier categoría en SGU durante el período, sin excepción.' : 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets FTTH en SGU durante el período. No cuenta nada de Cobranzas Masivas' + (R.reincExcluidas.filter(function (c) { return !/cobranzas masivas/i.test(c); }).length ? ' ni ' + R.reincExcluidas.filter(function (c) { return !/cobranzas masivas/i.test(c); }).map(function (c) { return E.catCorta(c).toLowerCase(); }).join(', ') : '') + '.', { x: 0.45, y: 2.68, w: 4.95, h: 0.56, fontSize: 8.5, color: C.muted });
+      txt(s, gen ? 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets en SGU durante el período (excluye a quienes solo reincidieron en categorías FTTH).' : 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets FTTH en SGU durante el período. Excluye Cobranzas Masivas, facturación y Tesorería Masivos' + (R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); }).length ? ' ni ' + R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); }).map(function (c) { return E.catCorta(c).toLowerCase(); }).join(', ') : '') + '.', { x: 0.45, y: 2.68, w: 4.95, h: 0.56, fontSize: 8.5, color: C.muted });
       var cats = Object.keys(RI.porCategoria).sort(function (x, y) { return RI.porCategoria[y] - RI.porCategoria[x]; }).slice(0, 10);
       txt(s, 'Categorías de los tickets reincidentes', { x: 0.45, y: 3.3, w: 5, h: 0.28, fontSize: 10, bold: true });
       if (cats.length) s.addChart(pptx.ChartType.bar, [{ name: 'Tickets', labels: cats, values: cats.map(function (c) { return RI.porCategoria[c]; }) }], {
         x: 0.35, y: 3.6, w: 5.1, h: 3.2, barDir: 'bar', chartColors: [C.purple], showValue: true, dataLabelColor: C.ink, dataLabelFontSize: 8, dataLabelFontFace: FONT, dataLabelPosition: 'outEnd',
         catAxisLabelFontSize: 8, catAxisLabelFontFace: FONT, catAxisLabelColor: C.ink, catAxisOrientation: 'maxMin', valAxisHidden: true, valGridLine: { style: 'none' }, barGapWidthPct: 45
       });
-      var top = RI.detalle[0], dePIA = 0;
+      var maxTk = RI.detalle.reduce(function (m, d) { return Math.max(m, d.tickets.length); }, 0);
+      var top = RI.detalle.filter(function (d) { return d.tickets.length === maxTk; })[0], dePIA = 0;
       RI.detalle.forEach(function (d) { d.tickets.forEach(function (t) { if (t.pia) dePIA++; }); });
       var principal = cats[0];
       var hall = [
@@ -598,34 +628,50 @@
       });
     }
 
-    /* ---------- 10. Detalle de reincidencias (2 columnas, se reparte en más láminas si hace falta) ---------- */
     function laminaDetalleReinc(gen) {
-      var RI = gen ? R.reincidenciaGeneral : R.reincidencia;
-      var LINE = 0.155, CAP = 5.0; // alto disponible por columna (pulgadas)
-      function alto(d) { return Math.max(d.tickets.length, d.categorias.length) * LINE + 0.08; }
-      var cols = [], cur = [], h = 0;
-      RI.detalle.forEach(function (d) { var a = alto(d); if (h + a > CAP && cur.length) { cols.push(cur); cur = []; h = 0; } cur.push(d); h += a; });
-      if (cur.length) cols.push(cur);
-      if (!cols.length) cols.push([]);
-      // equilibrar dos columnas cuando caben en una lámina
-      if (cols.length === 2 || cols.length === 1) {
-        var all = RI.detalle, total = all.reduce(function (a, d) { return a + alto(d); }, 0), acc = 0, k = 0;
-        while (k < all.length && acc + alto(all[k]) <= total / 2 + 0.01) { acc += alto(all[k]); k++; }
-        if (total <= 2 * CAP) cols = [all.slice(0, k), all.slice(k)];
-      }
-      var paginas = Math.max(1, Math.ceil(cols.length / 2));
-      for (var p = 0; p < paginas; p++) {
-        var s = base((gen ? 'ATC · Detalle de reincidencias · todas las categorías' : 'ATC · Detalle de reincidencias FTTH') + (paginas > 1 ? '  (' + (p + 1) + '/' + paginas + ')' : ''));
-        [cols[p * 2], cols[p * 2 + 1]].forEach(function (lista, ci) {
-          if (!lista) return;
-          var rows = lista.map(function (d) { return { bold: true, cells: [d.nombre, d.cuenta, d.categorias.join('\n'), d.tickets.map(function (t) { return t.id; }).join('\n')] }; });
-          if (!rows.length) rows = [{ cells: ['Sin reincidencias en el período', '', '', ''] }];
-          var hs = [0.26, 0.26].concat(lista.map(alto));
-          if (!lista.length) hs.push(0.3);
-          tabla(s, { title: gen ? 'Clientes reincidentes · todas las categorías · SGU total' : 'Clientes reincidentes FTTH · SGU total', head1: [{ text: 'Cliente', o: { align: 'left' } }, { text: 'Cuenta' }, { text: 'Categorías', o: { align: 'left' } }, { text: 'Tickets' }], rows: rows,
-            x: 0.4 + ci * 6.33, y: 1.45, w: 6.13, colW: [2.35, 0.75, 2.13, 0.9], rowHs: hs, fontSize: 7.5 });
+      var RI = gen ? (R.reincidenciaGeneralPres || R.reincidenciaGeneral) : R.reincidencia;
+      var LINE = 0.148, CAP = 5.05;
+      var alto = function (d) { return d.tickets.length * LINE + 0.06; };
+      var pags = [], cur = [], h = 0;
+      RI.detalle.forEach(function (d) { var a = alto(d); if (h + a > CAP && cur.length) { pags.push(cur); cur = []; h = 0; } cur.push(d); h += a; });
+      if (cur.length || !pags.length) pags.push(cur);
+      var cliTot = RI.clientesAtendidos != null ? RI.clientesAtendidos : 0;
+      var totAlc = RI.totalAlcance != null ? RI.totalAlcance : RI.candidatos;
+      var sinNom = RI.sinNombreN != null ? RI.sinNombreN : (RI.sinNombre ? RI.sinNombre.length : 0);
+      var nFila = 0;
+      pags.forEach(function (lista, p) {
+        var s = base((gen ? 'ATC · Detalle de reincidencias · todas las categorías' : 'ATC · Detalle de reincidencias FTTH') + (pags.length > 1 ? '  (' + (p + 1) + '/' + pags.length + ')' : ''));
+        var rows = lista.map(function (d) {
+          nFila++;
+          var cta = d.cuentas && d.cuentas.length > 1 ? d.tickets.map(function (t) { return t.cuenta || '-'; }).join('\n') : (d.cuenta || '-');
+          return {
+            bold: true,
+            cells: [
+              String(nFila),
+              d.nombre,
+              cta,
+              d.tickets.map(function (t) { return t.id; }).join('\n'),
+              d.tickets.map(function (t) { return E.catCorta(t.cat); }).join('\n'),
+              d.tickets.map(function (t) { return t.fechaHora || ''; }).join('\n')
+            ]
+          };
         });
-      }
+        var hs = [0.26, 0.26].concat(lista.map(alto));
+        if (!rows.length) { rows = [{ cells: ['-', 'Sin reincidencias en el período', '', '', '', ''] }]; hs.push(0.3); }
+        tabla(s, {
+          title: gen ? 'Clientes reincidentes · todas las categorías (sin solo FTTH) · SGU total' : 'Clientes reincidentes FTTH · SGU total',
+          head1: [{ text: 'Fila' }, { text: 'Nombre de cliente', o: { align: 'left' } }, { text: 'Contrato' }, { text: 'Ticket' }, { text: 'Categoría', o: { align: 'left' } }, { text: 'Fecha de contacto' }],
+          align: ['center', 'left', 'center', 'center', 'left', 'center'],
+          rows: rows, x: 0.4, y: 1.45, w: 8.75, colW: [0.45, 2.55, 0.9, 0.9, 2.5, 1.45], rowHs: hs, fontSize: 7
+        });
+        var cx = 9.4, cw = 3.5, ch = 1.18, gy = 0.13, y = 1.45;
+        var pReinc = cliTot ? RI.abonados / cliTot : null;
+        card(s, cx, y, cw, ch, { label: 'Reincidencia de clientes', chip: 'sgu', value: pct(pReinc), size: 22, sub: 'por cada 100 clientes, ' + (pReinc === null ? 0 : Math.round(pReinc * 100)) + ' reinciden' });
+        card(s, cx, y + (ch + gy), cw, ch, { label: 'Clientes que reinciden', chip: 'sgu', value: miles(RI.abonados), size: 20, sub: 'con 2 o más tickets · ' + miles(RI.tickets) + ' tickets' });
+        card(s, cx, y + 2 * (ch + gy), cw, ch, { label: 'Clientes atendidos', chip: 'sgu', value: miles(cliTot), size: 20, sub: 'clientes distintos con ticket SGU' });
+        card(s, cx, y + 3 * (ch + gy), cw, ch, { label: 'Tickets del alcance', chip: 'sgu', value: miles(totAlc), size: 20, sub: sinNom ? miles(sinNom) + ' sin nombre de cliente (no cuentan)' : 'todos con nombre de cliente' });
+        foot(s, gen ? 'Excluye clientes que solo reincidieron con categorías FTTH. Ordenado por cantidad de tickets (mayor cantidad al final en orden alfabético).' : 'FTTH excluye Cobranzas Masivas, facturación y Tesorería Masivos. Ordenado por cantidad de tickets (mayor cantidad al final en orden alfabético).');
+      });
     }
 
     /* ---------- Clientes de SGU que reinciden: todas las categorías / solo FTTH / FTTH sin cobranzas ni tesorería ---------- */
@@ -868,6 +914,7 @@
       laminaOtro('tiempoCategoria', 'sgu');
       laminaSlaMaxSgu();
       laminaCola('sgu', 'pais');
+      laminaOtroCola('sgu');
       laminaCanal();
       laminaProdSGU();
       laminaOtro('productividad', 'sgu');
@@ -875,7 +922,6 @@
       laminaDetalleReinc();
       laminaReinc(true);
       laminaDetalleReinc(true);
-      (R.clientesReinc || []).forEach(laminaClientesReinc);
       laminaGrupo('sgu', 'pais', 'ATC · Grupo técnico: SGU vs. resto del país');
       laminaOtro('tiempoGrupo', 'sgu');
       laminaResDia('sgu', 'pais', 'ATC · Resueltos en el día: SGU vs. país');

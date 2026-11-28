@@ -432,10 +432,15 @@
     var grpKeys = [], gruposU = [];
     cfg.grupos.forEach(function (g) { var k = grpKey(g); if (k && grpKeys.indexOf(k) < 0) { grpKeys.push(k); gruposU.push(grpLabel(g)); } });
     var reincFuera = (cfg.reincExcluir || []).map(function (c) { return norm(homologar(c)); });
-    /* Reincidencia: solo categorías FTTH y nunca nada que diga "Cobranzas Masivas" */
-    var esReincidible = function (k) { return k.indexOf('ftth') >= 0 && stripAccents(k).indexOf('cobranzas masivas') < 0 && !esAjusteFactura(k); };
-    /* El ajuste de facturación nunca cuenta en la reincidencia FTTH (la general lleva todas las categorías) */
     var esAjusteFactura = function (k) { return /ajuste[^>]*factura/.test(stripAccents(k)); };
+    var esFtthLimpioTicket = function (t) {
+      var ck = stripAccents(t.catK), gk = stripAccents(t.grpK);
+      return ck.indexOf('ftth') >= 0 &&
+        ck.indexOf('cobranzas masivas') < 0 && gk.indexOf('cobranzas masivas') < 0 &&
+        ck.indexOf('facturacion') < 0 &&
+        ck.indexOf('tesoreria masivos') < 0 && gk.indexOf('tesoreria masivos') < 0;
+    };
+    var esReincidible = function (k) { var ck = stripAccents(k); return ck.indexOf('ftth') >= 0 && ck.indexOf('cobranzas masivas') < 0 && ck.indexOf('facturacion') < 0 && ck.indexOf('tesoreria masivos') < 0; };
     var controles = {};
 
     /* --- GLPI del período --- */
@@ -637,16 +642,19 @@
       if (ts.some(function (t) { return !cedOk(t.cedula) || !ctaOk(t.cuenta); })) m.push('Cédula o contrato no identificado con seguridad');
       return m;
     }
-    function tkInfo(t) { return { id: t.id, cat: t.cat, estado: t.raw.estado, pia: t.pia, cuenta: t.cuenta || '', cedula: t.cedula || '', cedulaOk: cedOk(t.cedula), cuentaOk: ctaOk(t.cuenta), titulo: t.raw.titulo, apertura: t.raw.apertura, grupo: t.grpL }; }
+    function tkInfo(t) {
+      var pAp = t.raw.apertura === null ? null : partsFromSerial(t.raw.apertura);
+      return {
+        id: t.id, cat: t.cat, estado: t.raw.estado, pia: t.pia, cuenta: t.cuenta || '', cedula: t.cedula || '',
+        cedulaOk: cedOk(t.cedula), cuentaOk: ctaOk(t.cuenta), titulo: t.raw.titulo, apertura: t.raw.apertura,
+        fechaHora: pAp ? fmtDate(t.raw.apertura) + ' ' + pad(pAp.h) + ':' + pad(pAp.mi) : '', grupo: t.grpL
+      };
+    }
     var colaRevision = [];
-    /* tipo 'ftth': categorías FTTH (con los filtros); tipo 'general': todos los tickets, sin excepción.
-       ambito: 'sgu' o 'pais' (prefijo de la decisión); revisar=false cuenta sin revisión humana (general del país). */
-    /* base: resultado de SGU total para PIA y otras unidades; ahí manda la revisión de SGU (pendiente o decisión). */
+    var esFtthReinc = function (t) { return esFtthLimpioTicket(t) && reincFuera.indexOf(t.catK) < 0; };
     function reincidencia(L, ambito, tipo, revisar, base) {
       var general = tipo === 'general';
-      var ftth = general ? L.slice() : L.filter(function (t) { return esReincidible(t.catK) && reincFuera.indexOf(t.catK) < 0; });
-      /* el cliente se identifica por la columna "Nombre Cliente" (sin acentos, mayúsculas ni signos);
-         la cuenta del título solo se muestra en la tabla */
+      var ftth = general ? L.slice() : L.filter(esFtthReinc);
       var porCli = {}, orden = [];
       ftth.forEach(function (t) {
         var k = claveCliente(t.raw.cliente); if (!k) return;
@@ -654,56 +662,70 @@
         porCli[k].push(t);
       });
       var reinc = [], pendientes = [], descartados = [], revisados = 0, estado = {};
+      var ordTks = function (arr) { return arr.slice().sort(function (a, b) { return (+a.idNum || 0) - (+b.idNum || 0); }); };
       orden.forEach(function (k) {
         var ts = porCli[k]; if (ts.length < 2) return;
         if (base) {
           var eb = base.estado[k];
           if (eb && eb.pend) return;
           if (eb && eb.rev) { ts = ts.filter(function (t) { return eb.procede.indexOf(t.id) >= 0; }); if (ts.length < 2) return; }
-          var ctas0 = []; ts.forEach(function (t) { if (t.cuenta && ctas0.indexOf(t.cuenta) < 0) ctas0.push(t.cuenta); });
-          var cats0 = []; ts.forEach(function (t) { var c = catCorta(t.cat); if (cats0.indexOf(c) < 0) cats0.push(c); });
-          reinc.push({ cuenta: ctas0.join(' / '), cuentas: ctas0, nombre: String(ts[0].raw.cliente).trim().toUpperCase(), categorias: cats0, revision: eb && eb.rev ? eb.rev : null, tickets: ts.map(tkInfo) });
+          var tsOrd0 = ordTks(ts);
+          var ctas0 = []; tsOrd0.forEach(function (t) { if (t.cuenta && ctas0.indexOf(t.cuenta) < 0) ctas0.push(t.cuenta); });
+          var cats0 = []; tsOrd0.forEach(function (t) { var c = catCorta(t.cat); if (cats0.indexOf(c) < 0) cats0.push(c); });
+          reinc.push({ cuenta: ctas0.join(' / '), cuentas: ctas0, nombre: String(tsOrd0[0].raw.cliente).trim().toUpperCase(), categorias: cats0, revision: eb && eb.rev ? eb.rev : null, soloFtth: tsOrd0.every(esFtthReinc), tickets: tsOrd0.map(tkInfo) });
           return;
         }
         var motivos = revisar === false ? [] : motivosRevision(ts), rev = null;
         if (motivos.length) {
           var clave = (general ? 'g' : '') + ambito + '|' + k, dec = REV[clave];
           var cubreDe = function (d) { return d && Array.isArray(d.tickets) && ts.every(function (t) { return d.tickets.indexOf(t.id) >= 0; }); };
-          var cubre = cubreDe(dec);
-          /* la general reutiliza la decisión FTTH si revisó los mismos tickets */
-          var decClave = clave, reutilizada = false;
+          var cubre = cubreDe(dec), decClave = clave, reutilizada = false;
           if (!cubre && general && cubreDe(REV[ambito + '|' + k])) { dec = REV[ambito + '|' + k]; cubre = true; decClave = ambito + '|' + k; reutilizada = true; }
           if (!cubre) {
             var ant = dec && Array.isArray(dec.tickets) ? { tickets: dec.tickets, procede: dec.procede || [], por: dec.por || '', heredada: !!dec.heredada } : null;
-            pendientes.push({ clave: clave, etiqueta: etiquetaDe(motivos), tipo: general ? 'general' : 'ftth', nombre: String(ts[0].raw.cliente).trim().toUpperCase(), motivos: motivos, tickets: ts.map(tkInfo), anterior: ant }); estado[k] = { pend: true }; return;
+            pendientes.push({ clave: clave, etiqueta: etiquetaDe(motivos), tipo: general ? 'general' : 'ftth', nombre: String(ts[0].raw.cliente).trim().toUpperCase(), motivos: motivos, tickets: ordTks(ts).map(tkInfo), anterior: ant }); estado[k] = { pend: true }; return;
           }
           var todos = ts;
           ts = ts.filter(function (t) { return (dec.procede || []).indexOf(t.id) >= 0; });
-          rev = { etiqueta: etiquetaDe(motivos), clave: decClave, reutilizada: reutilizada, tipo: general ? 'general' : 'ftth', heredada: !!dec.heredada, motivos: motivos, por: dec.por || '', fecha: dec.fecha || '', revisados: todos.map(tkInfo), procede: ts.map(function (t) { return t.id; }) };
+          rev = { etiqueta: etiquetaDe(motivos), clave: decClave, reutilizada: reutilizada, tipo: general ? 'general' : 'ftth', heredada: !!dec.heredada, motivos: motivos, por: dec.por || '', fecha: dec.fecha || '', revisados: ordTks(todos).map(tkInfo), procede: ts.map(function (t) { return t.id; }) };
           revisados++;
           estado[k] = { rev: rev, procede: rev.procede };
           if (ts.length < 2) { descartados.push({ clave: clave, nombre: String(todos[0].raw.cliente).trim().toUpperCase(), revision: rev }); return; }
         }
-        var ctas = []; ts.forEach(function (t) { if (t.cuenta && ctas.indexOf(t.cuenta) < 0) ctas.push(t.cuenta); });
-        var cats = []; ts.forEach(function (t) { var c = catCorta(t.cat); if (cats.indexOf(c) < 0) cats.push(c); });
-        reinc.push({ cuenta: ctas.join(' / '), cuentas: ctas, nombre: String(ts[0].raw.cliente).trim().toUpperCase(), categorias: cats, revision: rev, tickets: ts.map(tkInfo) });
+        var tsOrd = ordTks(ts);
+        var ctas = []; tsOrd.forEach(function (t) { if (t.cuenta && ctas.indexOf(t.cuenta) < 0) ctas.push(t.cuenta); });
+        var cats = []; tsOrd.forEach(function (t) { var c = catCorta(t.cat); if (cats.indexOf(c) < 0) cats.push(c); });
+        reinc.push({ cuenta: ctas.join(' / '), cuentas: ctas, nombre: String(tsOrd[0].raw.cliente).trim().toUpperCase(), categorias: cats, revision: rev, soloFtth: tsOrd.every(esFtthReinc), tickets: tsOrd.map(tkInfo) });
       });
-      reinc.sort(function (a, b) { return b.tickets.length - a.tickets.length || a.nombre.localeCompare(b.nombre, 'es'); });
+      reinc.sort(function (a, b) { return a.tickets.length - b.tickets.length || a.nombre.localeCompare(b.nombre, 'es'); });
       var nt = reinc.reduce(function (a, r) { return a + r.tickets.length; }, 0);
       var porCat = {};
       reinc.forEach(function (r) { r.tickets.forEach(function (t) { var c = catCorta(t.cat); porCat[c] = (porCat[c] || 0) + 1; }); });
       var sinNombre = ftth.filter(function (t) { return !claveCliente(t.raw.cliente); });
-      /* base = tickets seleccionados: los que podrían ser reincidentes (con "Nombre Cliente" identificable) */
-      var base = ftth.length - sinNombre.length;
-      return { abonados: reinc.length, tickets: nt, ftth: base, seleccionados: base, candidatos: ftth.length, pct: base ? nt / base : null, detalle: reinc, porCategoria: porCat, sinNombre: sinNombre, sinCuenta: sinNombre,
+      var baseN = ftth.length - sinNombre.length;
+      return { abonados: reinc.length, tickets: nt, ftth: baseN, seleccionados: baseN, candidatos: ftth.length, pct: baseN ? nt / baseN : null, detalle: reinc, porCategoria: porCat, sinNombre: sinNombre, sinCuenta: sinNombre,
+        clientesAtendidos: orden.length, totalAlcance: ftth.length, sinNombreN: sinNombre.length,
         pendientes: pendientes, descartados: descartados, revisados: revisados, estado: estado };
     }
     ['sgu', 'pais', 'pia', 'otras'].forEach(function (g) {
       var sub = g === 'pia' || g === 'otras';
       porGrupo[g].reinc = reincidencia(porGrupo[g].lista, g === 'pais' ? 'pais' : 'sgu', 'ftth', true, sub ? porGrupo.sgu.reinc : null);
-      /* reincidencia general: todas las categorías; en el país no hay revisión humana */
       porGrupo[g].reincGen = reincidencia(porGrupo[g].lista, g === 'pais' ? 'pais' : 'sgu', 'general', g !== 'pais', sub ? porGrupo.sgu.reincGen : null);
     });
+    var reincidenciaGeneralPres = (function () {
+      var RG = porGrupo.sgu.reincGen;
+      var det = RG.detalle.filter(function (d) { return !d.soloFtth; });
+      var nt = det.reduce(function (a, r) { return a + r.tickets.length; }, 0);
+      var porCat = {};
+      det.forEach(function (r) { r.tickets.forEach(function (t) { var c = catCorta(t.cat); porCat[c] = (porCat[c] || 0) + 1; }); });
+      return {
+        abonados: det.length, tickets: nt, ftth: RG.ftth, seleccionados: RG.seleccionados, candidatos: RG.candidatos,
+        pct: RG.ftth ? nt / RG.ftth : null, detalle: det, porCategoria: porCat,
+        sinNombre: RG.sinNombre, sinCuenta: RG.sinCuenta, sinNombreN: RG.sinNombreN,
+        clientesAtendidos: RG.clientesAtendidos, totalAlcance: RG.totalAlcance,
+        pendientes: RG.pendientes, descartados: RG.descartados, revisados: RG.revisados
+      };
+    })();
     /* cola de revisión: FTTH en SGU total (cubre PIA y otras unidades) y País; general solo en SGU */
     var revisadosLista = [];
     sinTitulo.forEach(function (x) {
@@ -900,7 +922,25 @@
         grupos[g] = mp;
       });
       filas.push(tot);
-      return { filas: filas, grupos: grupos };
+      var otroSguL = listas.sgu.filter(function (t) { return ftthPrincK.indexOf(t.catK) < 0 && !t.res; });
+      var orden = [], por = {};
+      otroSguL.forEach(function (t) {
+        var k = t.catK;
+        if (!por[k]) { por[k] = { label: t.cat || 'Sin categoría', lista: [] }; orden.push(k); }
+        por[k].lista.push(t);
+      });
+      var otroFilas = orden.map(function (k) {
+        var x = por[k], v = modaPromedio(x.lista.map(esperaDe), slaH);
+        colsMP(v);
+        return { label: x.label, v: v, orden: v.n };
+      }).filter(function (r) { return r.v.n > 0; }).sort(function (a, b) { return b.orden - a.orden || a.label.localeCompare(b.label, 'es'); });
+      var otroTotV = modaPromedio(otroSguL.map(esperaDe), slaH);
+      colsMP(otroTotV);
+      return {
+        filas: filas, grupos: grupos,
+        otroSgu: { filas: otroFilas, total: { label: 'Total "Otro"', total: true, v: otroTotV } },
+        nPrincipales: FTTH_PRINC.length
+      };
     })();
 
     /* --- tabla 5.3 --- */
@@ -1368,8 +1408,9 @@ resumenGrupos[g] = {
       etiquetas: ETIQUETAS, etiquetasLargas: ETIQUETAS_LARGAS,
       fijos: fijos, g: resumenGrupos, comparativos: comparativos,
       tiempoCategoria: tiempoCategoria, colaCategoria: colaCategoria, ftthTiempo: ftthTiempo, ftthCola: ftthCola, tiempoGrupo: tiempoGrupo, productividad: productividad, otros: otros, clientesReinc: clientesReinc,
-      reincidencia: porGrupo.sgu.reinc,
+      rereincidencia: porGrupo.sgu.reinc,
       reincidenciaGeneral: porGrupo.sgu.reincGen,
+      reincidenciaGeneralPres: reincidenciaGeneralPres,
       revision: { pendientes: colaRevision, revisados: revisadosLista, total: colaRevision.length + revisadosLista.length },
       brechas: brechas,
       controles: controles,
