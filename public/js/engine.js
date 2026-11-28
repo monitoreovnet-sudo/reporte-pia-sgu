@@ -1408,7 +1408,7 @@ resumenGrupos[g] = {
       etiquetas: ETIQUETAS, etiquetasLargas: ETIQUETAS_LARGAS,
       fijos: fijos, g: resumenGrupos, comparativos: comparativos,
       tiempoCategoria: tiempoCategoria, colaCategoria: colaCategoria, ftthTiempo: ftthTiempo, ftthCola: ftthCola, tiempoGrupo: tiempoGrupo, productividad: productividad, otros: otros, clientesReinc: clientesReinc,
-      rereincidencia: porGrupo.sgu.reinc,
+      reincidencia: porGrupo.sgu.reinc,
       reincidenciaGeneral: porGrupo.sgu.reincGen,
       reincidenciaGeneralPres: reincidenciaGeneralPres,
       revision: { pendientes: colaRevision, revisados: revisadosLista, total: colaRevision.length + revisadosLista.length },

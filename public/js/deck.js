@@ -630,7 +630,7 @@
 
     function laminaDetalleReinc(gen) {
       var RI = gen ? (R.reincidenciaGeneralPres || R.reincidenciaGeneral) : R.reincidencia;
-      var LINE = 0.148, CAP = 5.05;
+      var LINE = 0.148, CAP = 4.75;
       var alto = function (d) { return d.tickets.length * LINE + 0.06; };
       var pags = [], cur = [], h = 0;
       RI.detalle.forEach(function (d) { var a = alto(d); if (h + a > CAP && cur.length) { pags.push(cur); cur = []; h = 0; } cur.push(d); h += a; });
