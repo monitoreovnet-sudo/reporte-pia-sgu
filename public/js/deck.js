@@ -1,4 +1,4 @@
-/* Presentación v2 (17 láminas) — sección 6 y 7 de la especificación.
+/* Presentación v2 (17 láminas) — sección 6 y 7 de la especificación..
  * build(PptxGenJS | SlidesHtml.HtmlDeck, R, assets, E) → objeto con .slides (HTML) o presentación PptxGenJS.
  */
 (function (root) {
@@ -181,8 +181,6 @@
       var rojo = semS !== null && semS < UMBRAL_SEMANAL;
       // mini tarjeta: etiqueta, valor grande y línea de apoyo
       function mini(x, y, w, h, label, value, sub, o) {
-        o = o || {};
-        function mini(x, y, w, h, label, value, sub, o) {
         o = o || {};
         box(s, x, y, w, h);
         txt(s, typeof label === 'string' ? label.toUpperCase() : label, { x: x + 0.14, y: y + 0.06, w: w - 0.28, h: o.labelH || 0.24, fontSize: 7.5, bold: true, color: C.muted, valign: 'middle', fit: 'shrink' });
@@ -642,16 +640,7 @@
       if (cats.length) s.addChart(pptx.ChartType.bar, [{ name: 'Tickets', labels: cats, values: cats.map(function (c) { return D.porCategoria[c]; }) }], {
         x: 0.35, y: 3.05, w: 5.1, h: 3.58, barDir: 'bar', chartColors: [C.purple], showValue: true, dataLabelColor: C.ink, dataLabelFontSize: 8, dataLabelFontFace: FONT, dataLabelPosition: 'outEnd',
         catAxisLabelFontSize: 8, catAxisLabelFontFace: FONT, catAxisLabelColor: C.ink, catAxisOrientation: 'maxMin', valAxisHidden: true, valGridLine: { style: 'none' }, barGapWidthPct: 45
-      });5, 2.4, 1.15, { label: 'Abonados', chip: 'sgu', value: miles(D.abonados), size: 24, sub: subAb });
-      card(s, 3.0, 1.45, 2.4, 1.15, { label: 'Tickets', chip: 'sgu', value: miles(D.tickets), size: 24, sub: subTk });
-      txt(s, gen ? 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets de cualquier categoría en SGU durante el período. En la tabla siguiente se excluyen quienes solo reincidieron en FTTH.' : 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets FTTH en SGU durante el período. Excluye Cobranzas Masivas, facturación y Tesorería Masivos' + (R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); }).length ? ' ni ' + R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); }).map(function (c) { return E.catCorta(c).toLowerCase(); }).join(', ') : '') + '.', { x: 0.45, y: 2.68, w: 4.95, h: 0.56, fontSize: 8.5, color: C.muted });
-      var cats = Object.keys(D.porCategoria).sort(function (x, y) { return D.porCategoria[y] - D.porCategoria[x]; }).slice(0, 10);
-      txt(s, 'Categorías de los tickets reincidentes', { x: 0.45, y: 3.3, w: 5, h: 0.28, fontSize: 10, bold: true });
-      if (cats.length) s.addChart(pptx.ChartType.bar, [{ name: 'Tickets', labels: cats, values: cats.map(function (c) { return D.porCategoria[c]; }) }], {
-        x: 0.35, y: 3.6, w: 5.1, h: 3.2, barDir: 'bar', chartColors: [C.purple], showValue: true, dataLabelColor: C.ink, dataLabelFontSize: 8, dataLabelFontFace: FONT, dataLabelPosition: 'outEnd',
-        catAxisLabelFontSize: 8, catAxisLabelFontFace: FONT, catAxisLabelColor: C.ink, catAxisOrientation: 'maxMin', valAxisHidden: true, valGridLine: { style: 'none' }, barGapWidthPct: 45
       });
-      ...
       var maxTk = D.detalle.reduce(function (m, d) { return Math.max(m, d.tickets.length); }, 0);
       var top = D.detalle.filter(function (d) { return d.tickets.length === maxTk; })[0], dePIA = 0;
       D.detalle.forEach(function (d) { d.tickets.forEach(function (t) { if (t.pia) dePIA++; }); });
