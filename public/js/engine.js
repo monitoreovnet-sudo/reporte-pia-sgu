@@ -1015,9 +1015,11 @@
       rep.sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
       rep.forEach(function (c) { c.tickets.sort(function (a, b) { return (+a.idNum || 0) - (+b.idNum || 0); }); });
       var tk = rep.reduce(function (a, c) { return a + c.tickets.length; }, 0);
+      var porCat = {};
+      rep.forEach(function (c) { c.tickets.forEach(function (t) { var ct = catCorta(t.cat); porCat[ct] = (porCat[ct] || 0) + 1; }); });
       return { key: A.key, titulo: A.titulo, def: A.def, tickets: Ls.length, sinNombre: Ls.filter(function (t) { return !claveCliente(t.raw.cliente); }).length,
-      universoCats: desgloseCats(Ls),  
-      clientes: orden.length, reincidentes: rep.length, ticketsReinc: tk, pct: orden.length ? rep.length / orden.length : null,
+        universoCats: desgloseCats(Ls), porCategoria: porCat,
+        clientes: orden.length, reincidentes: rep.length, ticketsReinc: tk, pct: orden.length ? rep.length / orden.length : null,
         filas: rep.map(function (c) { return { nombre: c.nombre, n: c.tickets.length, tickets: c.tickets.map(function (t) { return { id: t.id, idNum: t.idNum, categoria: t.cat, fecha: t.raw.apertura === null ? '' : fmtDate(t.raw.apertura), hora: t.raw.apertura === null ? '' : (function (p) { return String(p.h).padStart(2, '0') + ':' + String(p.mi).padStart(2, '0'); })(partsFromSerial(t.raw.apertura)), estado: t.raw.estado, grupo: t.grpL }; }) }; }) };
     });
 

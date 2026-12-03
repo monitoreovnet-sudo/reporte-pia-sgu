@@ -943,7 +943,6 @@
       laminaDetalleReinc();
       laminaReinc(true);
       laminaDetalleReinc(true);
-      (R.clientesReinc || []).forEach(laminaClientesReinc);
       laminaGrupo('pia', 'otras', 'ATC · Grupo técnico: PIA vs. otras unidades');
       laminaOtro('tiempoGrupo', 'pia');
       laminaResDia('pia', 'otras', 'ATC · Resueltos en el día: PIA vs. otras');
@@ -965,7 +964,6 @@
       laminaDetalleReinc();
       laminaReinc(true);
       laminaDetalleReinc(true);
-      (R.clientesReinc || []).forEach(laminaClientesReinc);
       laminaGrupo('sgu', 'pais', 'ATC · Grupo técnico: SGU vs. resto del país');
       laminaOtro('tiempoGrupo', 'sgu');
       laminaResDia('sgu', 'pais', 'ATC · Resueltos en el día: SGU vs. país');
