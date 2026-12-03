@@ -182,48 +182,50 @@
       // mini tarjeta: etiqueta, valor grande y línea de apoyo
       function mini(x, y, w, h, label, value, sub, o) {
         o = o || {};
+        function mini(x, y, w, h, label, value, sub, o) {
+        o = o || {};
         box(s, x, y, w, h);
-        txt(s, label.toUpperCase(), { x: x + 0.14, y: y + 0.08, w: w - 0.28, h: 0.22, fontSize: 7.5, bold: true, color: C.muted, valign: 'middle', fit: 'shrink' });
-        txt(s, String(value), { x: x + 0.14, y: y + 0.3, w: w - 0.28, h: h - 0.62, fontSize: o.size || 22, bold: true, color: o.color || C.purple, valign: 'middle', fit: 'shrink' });
+        txt(s, typeof label === 'string' ? label.toUpperCase() : label, { x: x + 0.14, y: y + 0.06, w: w - 0.28, h: o.labelH || 0.24, fontSize: 7.5, bold: true, color: C.muted, valign: 'middle', fit: 'shrink' });
+        txt(s, String(value), { x: x + 0.14, y: y + (o.labelH ? 0.34 : 0.3), w: w - 0.28, h: h - (o.labelH ? 0.66 : 0.62), fontSize: o.size || 22, bold: true, color: o.color || C.purple, valign: 'middle', fit: 'shrink' });
         txt(s, sub || '', { x: x + 0.14, y: y + h - 0.32, w: w - 0.28, h: 0.26, fontSize: 7.5, color: C.muted, valign: 'middle', fit: 'shrink' });
       }
       var lx = 0.45, lw = 5.0, hw = (lw - 0.17) / 2;
       // fila 1: índice de resolución y FCR
       mini(lx, 1.45, hw, 1.0, 'Índice de resolución SGU', pct(F.irSGU.pct), miles(F.irSGU.num) + ' de ' + miles(F.irSGU.den) + ' casos (' + miles(F.irSGU.fcr) + ' FCR + ' + miles(F.irSGU.resPIA + F.irSGU.resOtras) + ' GLPI)');
       mini(lx + hw + 0.17, 1.45, hw, 1.0, '1er contacto · FCR (PIA)', pct(F.fcr.pct), miles(F.fcr.n) + ' de ' + miles(F.fcr.den) + ' casos tipificados');
-      // fila 2: mediana SGU/País y cola SGU/País
+      // fila 2: mediana SGU/País (Solución) y mediana SGU/País (Cola)
       var ty = 2.55, th = 1.5, gSub = 0.09, qw = (hw - gSub) / 2;
       var slaSub = function (x) {
         var bk = x && x.buckets ? x.buckets : { b8: 0, b24: 0, bMas: 0 };
         return '-24h: ' + pct(x && x.n ? (bk.b8 + bk.b24) / x.n : null) + '  +72h: ' + pct(x && x.n ? bk.bMas / x.n : null);
       };
-      [
-        ['MEDIANA SGU', T.n ? fmtD(T.mediana) : '-', slaSub(T)],
-        ['MEDIANA PAÍS', TP.n ? fmtD(TP.mediana) : '-', slaSub(TP)]
-      ].forEach(function (m, i) {
-        var mx = lx + i * (qw + gSub);
-        box(s, mx, ty, qw, th);
-        txt(s, m[0], { x: mx + 0.03, y: ty + 0.16, w: qw - 0.06, h: 0.24, fontSize: 7.5, bold: true, color: C.muted, align: 'center', valign: 'middle', fit: 'shrink' });
-        txt(s, m[1], { x: mx + 0.03, y: ty + 0.48, w: qw - 0.06, h: 0.48, fontSize: 16, bold: true, color: C.purple, align: 'center', valign: 'middle', fit: 'shrink' });
-        txt(s, m[2], { x: mx + 0.03, y: ty + 1.04, w: qw - 0.06, h: 0.28, fontSize: 6.2, color: C.muted, align: 'center', valign: 'middle', fit: 'shrink' });
-      });
+      var medCard = function (x, t1, t2, val, pctBase, nTk, sla) {
+        box(s, x, ty, qw, th);
+        txt(s, [
+          { text: t1, options: { bold: true, color: C.muted, fontSize: 7.5, breakLine: true } },
+          { text: t2, options: { bold: true, color: C.muted, fontSize: 6.75 } }
+        ], { x: x + 0.03, y: ty + 0.08, w: qw - 0.06, h: 0.34, align: 'center', valign: 'middle', fit: 'shrink' });
+        txt(s, val, { x: x + 0.03, y: ty + 0.44, w: qw - 0.06, h: 0.42, fontSize: 15, bold: true, color: C.purple, align: 'center', valign: 'middle', fit: 'shrink' });
+        txt(s, pct(pctBase) + ' = ' + miles(nTk) + (nTk === 1 ? ' Ticket' : ' Tickets'), { x: x + 0.03, y: ty + 0.88, w: qw - 0.06, h: 0.24, fontSize: 6.8, bold: true, color: C.ink, align: 'center', valign: 'middle', fit: 'shrink' });
+        txt(s, sla, { x: x + 0.03, y: ty + 1.14, w: qw - 0.06, h: 0.26, fontSize: 6.2, color: C.muted, align: 'center', valign: 'middle', fit: 'shrink' });
+      };
+      medCard(lx, 'MEDIANA SGU', 'Solución', T.n ? fmtD(T.mediana) : '-', G.sgu.creados ? T.n / G.sgu.creados : null, T.n, slaSub(T));
+      medCard(lx + (qw + gSub), 'MEDIANA PAÍS', 'Solución', TP.n ? fmtD(TP.mediana) : '-', G.pais.creados ? TP.n / G.pais.creados : null, TP.n, slaSub(TP));
       var colaS = R.ftthCola ? R.ftthCola.grupos.sgu : G.sgu.cola;
       var colaP = R.ftthCola ? R.ftthCola.grupos.pais : G.pais.cola;
       [
-        ['COLA SGU', colaS],
-        ['COLA PAÍS', colaP]
+        ['MEDIANA SGU', colaS],
+        ['MEDIANA PAÍS', colaP]
       ].forEach(function (m, i) {
-        var cx = lx + hw + 0.17 + i * (qw + gSub), cl = m[1] || { n: 0, pct: null, mediana: null, buckets: { bMas: 0 } };
-        var bMas = cl.buckets ? cl.buckets.bMas : 0;
-        box(s, cx, ty, qw, th);
-        txt(s, m[0], { x: cx + 0.03, y: ty + 0.14, w: qw - 0.06, h: 0.22, fontSize: 7.5, bold: true, color: C.muted, align: 'center', valign: 'middle', fit: 'shrink' });
-        txt(s, [{ text: pct(cl.pct), options: { bold: true, color: C.purple, fontSize: 15 } }, { text: ' sin res.', options: { color: C.muted, fontSize: 7 } }], { x: cx + 0.03, y: ty + 0.44, w: qw - 0.06, h: 0.34, align: 'center', valign: 'middle', fit: 'shrink' });
-        txt(s, [{ text: 'Esp. ', options: { color: C.muted, fontSize: 7.5 } }, { text: cl.n ? fmtD(cl.mediana) : '-', options: { bold: true, color: C.ink, fontSize: 9.5 } }], { x: cx + 0.03, y: ty + 0.82, w: qw - 0.06, h: 0.26, align: 'center', valign: 'middle', fit: 'shrink' });
-        txt(s, '+72h: ' + pct(cl.n ? bMas / cl.n : null), { x: cx + 0.03, y: ty + 1.12, w: qw - 0.06, h: 0.24, fontSize: 7, color: C.muted, align: 'center', valign: 'middle', fit: 'shrink' });
+        var cx = lx + hw + 0.17 + i * (qw + gSub), cl = m[1] || { n: 0, pct: null, mediana: null, buckets: { b8: 0, b24: 0, bMas: 0 } };
+        medCard(cx, m[0], 'Cola', cl.n ? fmtD(cl.mediana) : '-', cl.pct, cl.n, slaSub(cl));
       });
       // fila 3: reincidencia FTTH y productividad del punto
       var u = G.sgu.upgrades, v = G.sgu.sva, up = G.pais.upgrades, vp = G.pais.sva;
-      mini(lx, 4.15, hw, 1.0, 'Reincidencia fallas FTTH', pct(G.sgu.reinc.pct), miles(G.sgu.reinc.abonados) + ' abon. (País ' + pct(G.sgu.reinc.pct) + ') · General: ' + pct(R.reincidenciaGeneral.pct));
+      mini(lx, 4.15, hw, 1.0, [
+        { text: 'CLTES REINCIDENTES CON TICKETS FTTH ', options: { bold: true, color: C.muted, fontSize: 6.0 } },
+        { text: '(SGU)', options: { bold: true, color: C.muted, fontSize: 5.25 } }
+      ], pct(G.sgu.reinc.pct), miles(G.sgu.reinc.abonados) + ' abon. (País ' + pct(G.sgu.reinc.pct) + ') · General: ' + pct(R.reincidenciaGeneral.pct), { labelH: 0.28 });
       mini(lx + hw + 0.17, 4.15, hw, 1.0, 'Productividad del punto PIA', miles(F.productividad.casos) + ' casos', miles(u.n) + (u.n === 1 ? ' upgrade' : ' upgrades') + ' · ' + miles(v.n) + ' SVA (País: ' + miles(up.n) + ' · ' + miles(vp.n) + ')');
       // gráfico combinado semanal
       var dl = function (f) { return f.dia.charAt(0) + f.fecha.slice(0, 2); };
@@ -311,17 +313,17 @@
       var byR = 6.07, bhR = 0.78, gxB = 0.15, cwB = (rw - 2 * gxB) / 3;
       [
         {
-          label: 'Retraso >72 h',
+          label: 'Retraso >72 h SGU',
           val: [{ text: tk(BD.mayor72), options: { bold: true, color: C.purple, fontSize: 12.5 } }, { text: '  ' + pct(BD.n ? BD.mayor72 / BD.n : null) + ' de ' + miles(BD.n) + ' resueltos', options: { color: C.muted, fontSize: 7 } }],
           sub: 'P90: ' + (T.n ? fmtD(T.p90) : '-')
         },
         {
-          label: 'Caso Máximo',
+          label: 'Caso Máximo SGU',
           val: [{ text: BD.max ? fmtD(BD.max.dur) : '-', options: { bold: true, color: C.purple, fontSize: 14 } }],
           sub: BD.max ? E.catCorta(BD.max.cat) + ' - ' + BD.max.id : ''
         },
         {
-          label: 'Reincidencia máx.',
+          label: 'Reincidencia máx. SGU',
           val: [{ text: maxN > 1 ? topCli.length + (topCli.length === 1 ? ' cliente' : ' clientes') : 'Sin reincidentes', options: { bold: true, color: C.purple, fontSize: maxN > 1 ? 14 : 11 } }],
           sub: maxN > 1 ? 'con ' + maxN + ' tickets' + (span ? ' en ' + span + (span === 1 ? ' día' : ' días') : '') : 'en el período'
         }
@@ -622,11 +624,25 @@
       var RF = R.reincidencia, RG = R.reincidenciaGeneral;
       var RI = gen ? (R.reincidenciaGeneralPres || RG) : RF, D = gen ? RG : RF;
       var s = base(gen ? 'ATC · Reincidencias de clientes · todas las categorías' : 'ATC · Reincidencias de clientes FTTH en SGU');
-      var subAb = gen ? miles(RF.abonados) + ' + ' + miles(Math.max(0, RG.abonados - RF.abonados)) : '';
+      var subAb = pct(D.clientesAtendidos ? D.abonados / D.clientesAtendidos : null) + ' de ' + miles(D.clientesAtendidos) + ' clientes seleccionados';
       var subTk = gen
-        ? miles(RF.tickets) + ' + ' + miles(Math.max(0, RG.tickets - RF.tickets)) + ' · ' + pct(RG.pct) + ' de ' + miles(RG.ftth)
+        ? miles(RF.tickets) + ' FTTH + ' + miles(Math.max(0, RG.tickets - RF.tickets)) + ' TODAS'
         : pct(RF.pct) + ' de ' + miles(RF.ftth) + ' seleccionados';
-      card(s, 0.45, 1.45, 2.4, 1.15, { label: 'Abonados', chip: 'sgu', value: miles(D.abonados), size: 24, sub: subAb });
+      card(s, 0.45, 1.45, 2.4, 1.15, { label: 'Tickets', chip: 'sgu', value: miles(D.tickets), size: 24, sub: subTk });
+      card(s, 3.0, 1.45, 2.4, 1.15, { label: 'Abonados', chip: 'sgu', value: miles(D.abonados), size: 24, sub: subAb });
+      var univLista = (D.universoCats || []).map(function (c) { return miles(c.n) + ' ' + c.label; });
+      var univDet = univLista.length > 1 ? univLista.slice(0, -1).join(', ') + ' y ' + univLista[univLista.length - 1] : (univLista[0] || '');
+      var univTxt = miles(D.ftth) + ' ' + (D.ftth === 1 ? 'Ticket' : 'Tickets') + ' = Tickets creados de' + (univDet ? ' (' + univDet + ')' : '') + (D.sinNombreN ? ' · ' + miles(D.sinNombreN) + ' sin "Nombre Cliente"' : '');
+      var defTxt = gen
+        ? 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets de cualquier categoría en SGU durante el período. En la tabla siguiente se excluyen quienes solo reincidieron en FTTH.'
+        : 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets FTTH en SGU durante el período. Excluye Cobranzas Masivas, facturación y Tesorería Masivos' + (R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); }).length ? ' ni ' + R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); }).map(function (c) { return E.catCorta(c).toLowerCase(); }).join(', ') : '') + '.';
+      txt(s, defTxt + '\n' + univTxt, { x: 0.45, y: 6.72, w: 12.4, h: 0.56, fontSize: 6.8, color: C.muted, italic: true, valign: 'top', fit: 'shrink' });
+      var cats = Object.keys(D.porCategoria).sort(function (x, y) { return D.porCategoria[y] - D.porCategoria[x]; }).slice(0, 10);
+      txt(s, 'Categorías de los tickets reincidentes', { x: 0.45, y: 2.75, w: 5, h: 0.28, fontSize: 10, bold: true });
+      if (cats.length) s.addChart(pptx.ChartType.bar, [{ name: 'Tickets', labels: cats, values: cats.map(function (c) { return D.porCategoria[c]; }) }], {
+        x: 0.35, y: 3.05, w: 5.1, h: 3.58, barDir: 'bar', chartColors: [C.purple], showValue: true, dataLabelColor: C.ink, dataLabelFontSize: 8, dataLabelFontFace: FONT, dataLabelPosition: 'outEnd',
+        catAxisLabelFontSize: 8, catAxisLabelFontFace: FONT, catAxisLabelColor: C.ink, catAxisOrientation: 'maxMin', valAxisHidden: true, valGridLine: { style: 'none' }, barGapWidthPct: 45
+      });5, 2.4, 1.15, { label: 'Abonados', chip: 'sgu', value: miles(D.abonados), size: 24, sub: subAb });
       card(s, 3.0, 1.45, 2.4, 1.15, { label: 'Tickets', chip: 'sgu', value: miles(D.tickets), size: 24, sub: subTk });
       txt(s, gen ? 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets de cualquier categoría en SGU durante el período. En la tabla siguiente se excluyen quienes solo reincidieron en FTTH.' : 'Reincidente: mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets FTTH en SGU durante el período. Excluye Cobranzas Masivas, facturación y Tesorería Masivos' + (R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); }).length ? ' ni ' + R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); }).map(function (c) { return E.catCorta(c).toLowerCase(); }).join(', ') : '') + '.', { x: 0.45, y: 2.68, w: 4.95, h: 0.56, fontSize: 8.5, color: C.muted });
       var cats = Object.keys(D.porCategoria).sort(function (x, y) { return D.porCategoria[y] - D.porCategoria[x]; }).slice(0, 10);
@@ -635,6 +651,7 @@
         x: 0.35, y: 3.6, w: 5.1, h: 3.2, barDir: 'bar', chartColors: [C.purple], showValue: true, dataLabelColor: C.ink, dataLabelFontSize: 8, dataLabelFontFace: FONT, dataLabelPosition: 'outEnd',
         catAxisLabelFontSize: 8, catAxisLabelFontFace: FONT, catAxisLabelColor: C.ink, catAxisOrientation: 'maxMin', valAxisHidden: true, valGridLine: { style: 'none' }, barGapWidthPct: 45
       });
+      ...
       var maxTk = D.detalle.reduce(function (m, d) { return Math.max(m, d.tickets.length); }, 0);
       var top = D.detalle.filter(function (d) { return d.tickets.length === maxTk; })[0], dePIA = 0;
       D.detalle.forEach(function (d) { d.tickets.forEach(function (t) { if (t.pia) dePIA++; }); });
@@ -699,7 +716,7 @@
         card(s, cx, y, cw, ch, { label: 'Reincidencia de clientes', chip: 'sgu', value: pct(pReinc), size: 22, sub: 'por cada 100 clientes, ' + (pReinc === null ? 0 : Math.round(pReinc * 100)) + ' reinciden' });
         card(s, cx, y + (ch + gy), cw, ch, { label: 'Clientes que reinciden', chip: 'sgu', value: miles(D.abonados), size: 20, sub: subRec });
         card(s, cx, y + 2 * (ch + gy), cw, ch, { label: 'Clientes atendidos', chip: 'sgu', value: miles(cliTot), size: 20, sub: 'clientes distintos con ticket SGU' });
-        card(s, cx, y + 3 * (ch + gy), cw, ch, { label: 'Tickets del alcance', chip: 'sgu', value: miles(totAlc), size: 20, sub: sinNom ? miles(sinNom) + ' sin nombre de cliente (no cuentan)' : 'todos con nombre de cliente' });
+        card(s, cx, y + 3 * (ch + gy), cw, ch, { label: 'Tickets del alcance', chip: 'sgu', value: miles(totAlc), size: 20, sub: 'Sumando las categorías donde hubo reincidencia' + (sinNom ? ' (' + miles(sinNom) + ' sin nombre)' : '') });
         foot(s, gen ? 'Excluye de la tabla clientes que solo reincidieron con categorías FTTH. Ordenado por cantidad de tickets (mayor cantidad al final en orden alfabético).' : 'FTTH excluye Cobranzas Masivas, facturación y Tesorería Masivos. Ordenado por cantidad de tickets (mayor cantidad al final en orden alfabético).');
       });
     }
@@ -735,9 +752,10 @@
       var rows = R.tiempoGrupo.map(function (r) { return { total: r.total, bold: r.negrita, cells: [r.label].concat(mVals(r[a]), mVals(r[b])) }; });
       tabla(s, { title: 'Tiempo de resolución por grupo técnico', head1: h.head1, head2: h.head2, rows: rows, x: 0.4, y: 1.45, w: 8.75, colW: mColW(2, 8.75), fontSize: mFontSize(2), h: 5.3, maxRowH: 0.33 });
       foot(s, leyendaGrupo);
-      var cx = 9.4, cw = 3.5, ch = 1.18, gy = 0.13, y = 1.45;
+      var cx = 9.4, cw = 3.5, ch = 1.18, gy = 0.13, y = 1.45, esMed = a === 'sgu' && b === 'pais';
       R.tiempoGrupo.filter(function (r) { return r.negrita; }).slice(0, 4).forEach(function (r, i) {
-        card(s, cx, y + i * (ch + gy), cw, ch, { label: r.label, chip: a, value: r[a].n ? fmtD(r[a].prom) : '-', size: 18, sub: L[b] + ': ' + (r[b].n ? fmtD(r[b].prom) : '-') + ' · ' + miles(r[a].n) + ' vs. ' + miles(r[b].n) + ' tickets' });
+        var va = esMed ? r[a].mediana : r[a].prom, vb = esMed ? r[b].mediana : r[b].prom;
+        card(s, cx, y + i * (ch + gy), cw, ch, { label: r.label, tag: esMed ? 'Mediana' : '', chip: a, value: r[a].n ? fmtD(va) : '-', size: 18, sub: L[b] + ': ' + (r[b].n ? fmtD(vb) : '-') + ' · ' + miles(r[a].n) + ' vs. ' + miles(r[b].n) + ' tickets' });
       });
     }
 

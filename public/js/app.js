@@ -425,9 +425,15 @@
   function chipH(g) { return g === 'pais' ? '<span class="gchip pais">' + esc(S.R.etiquetas[g]) + '</span>' : '<span class="gchip" style="background:' + GCOL[g] + '">' + esc(S.R.etiquetas[g]) + '</span>'; }
   function tile(cls, title, sub, body) { return '<div class="viz ' + cls + '"><h3>' + esc(title) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</h3>' + body + '</div>'; }
   function xa(x) { return x ? ' data-x="' + esc(JSON.stringify(x)) + '" tabindex="0"' : ''; }
-  function kcard(title, tag, v, extra, note, chipG, x) {
-    return '<div class="viz card c4' + (x ? ' xable' : '') + '"' + xa(x) + '><div class="t">' + esc(title) + (tag ? '<i>' + esc(tag) + '</i>' : '') + (chipG ? '<span style="float:right">' + chipH(chipG) + '</span>' : '') + '</div><div class="v">' + esc(v) + (extra ? '<small>' + esc(extra) + '</small>' : '') + '</div>' + (note ? '<div class="n">' + esc(note).replace(/\n/g, '<br>') + '</div>' : '') + '</div>';
+  function kcard(title, tag, v, extra, note, chipG, x, cls) {
+    return '<div class="viz card ' + (cls || 'c4') + (x ? ' xable' : '') + '"' + xa(x) + '><div class="t">' + esc(title) + (tag ? '<i>' + esc(tag) + '</i>' : '') + (chipG ? '<span style="float:right">' + chipH(chipG) + '</span>' : '') + '</div><div class="v">' + esc(v) + (extra ? '<small>' + esc(extra) + '</small>' : '') + '</div>' + (note ? '<div class="n">' + esc(note).replace(/\n/g, '<br>') + '</div>' : '') + '</div>';
   }
+  function univCatsTxt(total, cats, verbo) {
+    var lista = (cats || []).map(function (c) { return num(c.n) + ' ' + c.label; });
+    var det = lista.length > 1 ? lista.slice(0, -1).join(', ') + ' y ' + lista[lista.length - 1] : (lista[0] || '');
+    return num(total) + ' ' + (total === 1 ? 'Ticket' : 'Tickets') + ' = ' + (verbo || 'Tickets creados de') + (det ? ' (' + det + ')' : '');
+  }
+
   function semanaTxt(x) {
     return x.modo === 2
       ? num(x.num) + ' de ' + num(x.den) + ' · ' + num(x.solMisma) + ' abiertos y solucionados en la semana + ' + num(x.extra) + ' de la semana pasada (< 72 h laborales)'
@@ -536,20 +542,32 @@
       if (KQ.posiblesDuplicados.length) alertas.push(num(KQ.posiblesDuplicados.length) + ' posible' + (KQ.posiblesDuplicados.length === 1 ? '' : 's') + ' ticket' + (KQ.posiblesDuplicados.length === 1 ? '' : 's') + ' duplicado' + (KQ.posiblesDuplicados.length === 1 ? '' : 's') + ' en GLPI (misma cuenta y categoría, abiertos con menos de 60 minutos de diferencia)');
       if (KQ.nombres.length) alertas.push(num(KQ.nombres.length) + ' nombre' + (KQ.nombres.length === 1 ? '' : 's') + ' inconsistente' + (KQ.nombres.length === 1 ? '' : 's') + ' entre el título y "Nombre Cliente"');
       if (KQ.sinCuenta.length) alertas.push(num(KQ.sinCuenta.length) + ' ticket' + (KQ.sinCuenta.length === 1 ? '' : 's') + ' FTTH SGU sin "Nombre Cliente" (no entran en reincidencias)');
-      body = (alertas.length ? '<div class="c12 msg alerta" role="note"><b>Alertas de calidad:</b> ' + esc(alertas.join('; ')) + '. Revise el detalle en la página Controles. Esta alerta solo se muestra en el Informe.</div>' : '') + GS.map(function (g) { var x = G[g].reinc; return '<div class="viz card c3 xable"' + xa({ k: 'reinc', g: g }) + '><div class="t">Reincidencia FTTH ' + chipH(g) + '</div><div class="v">' + num(x.abonados) + '<small>abonados</small></div><div class="n">' + num(x.tickets) + ' tickets · ' + pct(x.pct) + ' de ' + num(x.ftth) + ' FTTH</div></div>'; }).join('') +
+      var univLista = function (prop) {
+        return '<ul class="hint" style="margin:6px 0 0;padding-left:18px;display:grid;gap:3px">' + GS.map(function (g) {
+          var x = G[g][prop];
+          var extra = x.sinNombreN ? ' · ' + num(x.sinNombreN) + ' sin "Nombre Cliente" excluidos de ' + num(x.candidatos) + ' creados' : '';
+          return '<li><b>' + esc(L[g]) + ':</b> ' + esc(univCatsTxt(x.ftth, x.universoCats, 'Tickets seleccionados de')) + '.' + esc(extra) + '</li>';
+        }).join('') + '</ul>';
+      };
+      var exclFtth = R.reincExcluidas.filter(function (c) { return !/cobranzas masivas|facturaci/i.test(c); });
+      body = (alertas.length ? '<div class="c12 msg alerta" role="note"><b>Alertas de calidad:</b> ' + esc(alertas.join('; ')) + '. Revise el detalle en la página Controles. Esta alerta solo se muestra en el Informe.</div>' : '') +
+        '<div class="c12 sec-h" style="margin-top:0;padding-top:0;border-top:0"><h2>Reincidencia de fallas FTTH</h2><p class="hint">Mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets FTTH en el período (excluye Cobranzas Masivas, facturación, Tesorería Masivos' + (exclFtth.length ? ' y ' + esc(exclFtth.map(function (c) { return E.catCorta(c).toLowerCase(); }).join(', ')) : '') + '). La revisión humana se hace en SGU y País.</p>' + univLista('reinc') + '</div>' +
+        GS.map(function (g) { var x = G[g].reinc; return '<div class="viz card c3 xable"' + xa({ k: 'reinc', g: g }) + '><div class="t">Reincidencia FTTH ' + chipH(g) + '</div><div class="v">' + num(x.abonados) + '<small>abonados</small></div><div class="n">' + num(x.tickets) + ' tickets · ' + pct(x.pct) + ' de ' + num(x.ftth) + ' FTTH</div></div>'; }).join('') +
         tile('c5', 'Categorías de los tickets reincidentes', 'SGU total', rc.length ? C.hbars({ title: 'Reincidencia por categoría', labels: rc, labelW: 170, series: [{ name: 'Tickets', color: COLORS.brand, values: rc.map(function (k) { return RI.porCategoria[k]; }) }], fmt: num }) : '<p class="hint">Sin reincidencias.</p>') +
         tile('c7', 'Clientes reincidentes FTTH', 'SGU total · por "Nombre Cliente" de GLPI (la cuenta sale del título) · no cuenta nada de Cobranzas Masivas' + (R.reincExcluidas.filter(function (c) { return !/cobranzas masivas/i.test(c); }).length ? ' ni ' + R.reincExcluidas.filter(function (c) { return !/cobranzas masivas/i.test(c); }).map(function (c) { return E.catCorta(c).toLowerCase(); }).join(', ') : ''), table('<th>Cliente</th><th>Cuenta</th><th>Categorías</th><th>Tickets</th>', '', RI.detalle.length ? RI.detalle.map(function (d) { return { cells: [d.nombre, d.cuenta, d.categorias.join('\n'), d.tickets.map(function (t) { return t.id + (t.pia ? ' (PIA)' : ''); }).join('\n')] }; }) : [{ cells: ['Sin reincidencias', '', '', ''] }]));
       var RG = R.reincidenciaGeneral, rgc = Object.keys(RG.porCategoria).sort(function (x, y) { return RG.porCategoria[y] - RG.porCategoria[x]; }).slice(0, 15);
-      body += '<div class="c12 sec-h"><h2>Reincidencia general · todas las categorías</h2><p class="hint">Mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets de cualquier categoría, sin excepción. La revisión humana se hace solo en SGU; el país cuenta sin revisión.</p></div>' +
+      body += '<div class="c12 sec-h"><h2>Reincidencia general · todas las categorías</h2><p class="hint">Mismo cliente ("Nombre Cliente" de GLPI) con 2 o más tickets de cualquier categoría, sin excepción. La revisión humana se hace solo en SGU; el país cuenta sin revisión.</p>' + univLista('reincGen') + '</div>' +
         GS.map(function (g) { var x = G[g].reincGen; return '<div class="viz card c3 xable"' + xa({ k: 'reincGen', g: g }) + '><div class="t">Reincidencia general ' + chipH(g) + '</div><div class="v">' + num(x.abonados) + '<small>clientes</small></div><div class="n">' + num(x.tickets) + ' tickets · ' + pct(x.pct) + ' de ' + num(x.ftth) + ' seleccionados</div></div>'; }).join('') +
         tile('c5', 'Categorías de los tickets reincidentes', 'SGU total · todas las categorías' + (Object.keys(RG.porCategoria).length > 15 ? ' · las 15 con más tickets' : ''), rgc.length ? C.hbars({ title: 'Reincidencia general por categoría', labels: rgc, labelW: 170, series: [{ name: 'Tickets', color: COLORS.brand, values: rgc.map(function (k) { return RG.porCategoria[k]; }) }], fmt: num }) : '<p class="hint">Sin reincidencias.</p>') +
         tile('c7', 'Clientes reincidentes · todas las categorías', 'SGU total · por "Nombre Cliente" de GLPI', table('<th>Cliente</th><th>Cuenta</th><th>Categorías</th><th>Tickets</th>', '', RG.detalle.length ? RG.detalle.map(function (d) { return { cells: [d.nombre, d.cuenta, d.categorias.join('\n'), d.tickets.map(function (t) { return t.id + (t.pia ? ' (PIA)' : ''); }).join('\n')] }; }) : [{ cells: ['Sin reincidencias', '', '', ''] }]));
       body += (R.clientesReinc || []).map(function (A) {
         var filas = A.filas.length ? A.filas.map(function (c) { return { cells: [c.nombre, c.tickets.map(function (t) { return t.id; }).join('\n'), c.tickets.map(function (t) { return t.categoria; }).join('\n'), c.tickets.map(function (t) { return t.fecha + ' ' + t.hora; }).join('\n')] }; }) : [{ cells: ['Sin clientes que reincidan', '', '', ''] }];
         return '<div class="c12 sec-h"><h2>Clientes que reinciden en SGU · ' + esc(A.titulo) + '</h2><p class="hint">' + esc(A.def) + ' Reincide: 2 o más tickets en el período. % = clientes que reinciden ÷ clientes distintos (por "Nombre Cliente" de GLPI). Esta tabla no pasa por la revisión humana del indicador de reincidencia.</p></div>' +
-          kcard('Reincidencia de clientes', '', A.pct === null ? '-' : pct(A.pct), '', A.clientes ? 'por cada 100 clientes, ' + num(Math.round(A.pct * 100)) + ' reinciden' : '', 'sgu') +
-          kcard('Clientes que reinciden', '', num(A.reincidentes), '', 'con 2 o más tickets · ' + num(A.ticketsReinc) + ' tickets', 'sgu') +
-          kcard('Clientes atendidos', '', num(A.clientes), '', 'clientes distintos con ticket SGU', 'sgu') +
+          kcard('Reincidencia de clientes', '', A.pct === null ? '-' : pct(A.pct), '', A.clientes ? 'por cada 100 clientes, ' + num(Math.round(A.pct * 100)) + ' reinciden' : '', 'sgu', null, 'c3') +
+          kcard('Clientes que reinciden', '', num(A.reincidentes), '', 'con 2 o más tickets · ' + num(A.ticketsReinc) + ' tickets', 'sgu', null, 'c3') +
+          kcard('Clientes atendidos', '', num(A.clientes), '', 'clientes distintos con ticket SGU', 'sgu', null, 'c3') +
+          kcard('Tickets', '', num(A.ticketsReinc), '', (A.tickets ? pct(A.ticketsReinc / A.tickets) : '-') + ' de ' + num(A.tickets) + ' tickets considerados', 'sgu', null, 'c3') +
+          '<div class="viz c12"><p class="hint" style="margin:0">' + esc(univCatsTxt(A.tickets, A.universoCats, 'Tickets creados de')) + '.' + (A.sinNombre ? ' (' + num(A.sinNombre) + ' sin "Nombre Cliente" no entran en la tabla).' : '') + '</p></div>' +
           tile('c12', 'Clientes que reinciden · ' + A.titulo, 'SGU total · ordenado por cliente y número de ticket', table('<th>Cliente</th><th>Ticket</th><th>Motivo (categoría)</th><th>Fecha de contacto</th>', '', filas));
       }).join('');
     } else if (i === 5 || i === 6) {
