@@ -680,10 +680,10 @@
   /* ================= revisión humana de reincidencias ================= */
   var AMBITO = { sgu: 'SGU', pais: 'País' };
   var TIPO_R = { ftth: 'Fallas FTTH', general: 'Todas las categorías' };
-  function chipsCaso(ambito, tipo, etiqueta) { if (tipo === 'titulo') return '<span class="pill etq">Sin título</span>'; return '<span class="pill amb-' + ambito + '">' + AMBITO[ambito] + '</span>' + (etiqueta ? '<span class="pill etq">' + esc(etiqueta) + '</span>' : '') + '<span class="pill tipo-' + (tipo || 'ftth') + '">' + TIPO_R[tipo || 'ftth'] + '</span>'; }
+  function chipsCaso(ambito, tipo, etiqueta) { if (tipo === 'titulo') return '<span class="pill etq">Sin título</span>'; if (tipo === 'nombre') return '<span class="pill amb-sgu">SGU</span><span class="pill etq">Sin nombre</span>'; return '<span class="pill amb-' + ambito + '">' + AMBITO[ambito] + '</span>' + (etiqueta ? '<span class="pill etq">' + esc(etiqueta) + '</span>' : '') + '<span class="pill tipo-' + (tipo || 'ftth') + '">' + TIPO_R[tipo || 'ftth'] + '</span>'; }
   /* etiquetas para agrupar la revisión */
-  var ETQS = ['Sin título', 'Contrato diferente', 'Cédula diferente', 'Dato no identificado', 'Varios datos no coinciden'];
-  function ordenCaso(a, b) { var oa = { titulo: 0, sgu: 1, pais: 2 }[a.ambito], ob = { titulo: 0, sgu: 1, pais: 2 }[b.ambito]; return oa - ob || ETQS.indexOf(a.etiqueta || (a.revision && a.revision.etiqueta)) - ETQS.indexOf(b.etiqueta || (b.revision && b.revision.etiqueta)); }
+  var ETQS = ['Sin título', 'Sin nombre', 'Contrato diferente', 'Cédula diferente', 'Dato no identificado', 'Varios datos no coinciden'];
+  function ordenCaso(a, b) { var oa = { titulo: 0, nombre: 1, sgu: 2, pais: 3 }[a.ambito], ob = { titulo: 0, nombre: 1, sgu: 2, pais: 3 }[b.ambito]; return oa - ob || ETQS.indexOf(a.etiqueta || (a.revision && a.revision.etiqueta)) - ETQS.indexOf(b.etiqueta || (b.revision && b.revision.etiqueta)); }
   function filtroRev(lista) {
     var f = S.revFiltro || { amb: 'todos', etq: 'todas' };
     return lista.filter(function (x) { var e = x.etiqueta || (x.revision && x.revision.etiqueta); return (f.amb === 'todos' || x.ambito === f.amb) && (f.etq === 'todas' || e === f.etq); }).sort(ordenCaso);
@@ -692,10 +692,14 @@
     var f = S.revFiltro || { amb: 'todos', etq: 'todas' };
     var cuenta = function (pred) { return lista.filter(pred).length; };
     var et = function (x) { return x.etiqueta || (x.revision && x.revision.etiqueta); };
-    var b1 = [['todos', 'Todos'], ['sgu', 'SGU'], ['pais', 'País']].concat(cuenta(function (x) { return x.ambito === 'titulo'; }) ? [['titulo', 'Sin título']] : []).map(function (o) {
-      var n = o[0] === 'todos' ? lista.length : cuenta(function (x) { return x.ambito === o[0]; });
-      return '<button type="button" data-fa="' + o[0] + '" aria-pressed="' + (f.amb === o[0]) + '">' + o[1] + ' (' + num(n) + ')</button>'; }).join('');
-    var b2 = ['todas'].concat(ETQS.slice(1)).map(function (e) {
+    var b1 = [['todos', 'Todos'], ['sgu', 'SGU'], ['pais', 'País']]
+      .concat(cuenta(function (x) { return x.ambito === 'titulo'; }) ? [['titulo', 'Sin título']] : [])
+      .concat(cuenta(function (x) { return x.ambito === 'nombre'; }) ? [['nombre', 'Sin nombre']] : [])
+      .map(function (o) {
+        var n = o[0] === 'todos' ? lista.length : cuenta(function (x) { return x.ambito === o[0]; });
+        return '<button type="button" data-fa="' + o[0] + '" aria-pressed="' + (f.amb === o[0]) + '">' + o[1] + ' (' + num(n) + ')</button>';
+      }).join('');
+    var b2 = ['todas'].concat(ETQS.slice(2)).map(function (e) {
       var n = cuenta(function (x) { return (f.amb === 'todos' || x.ambito === f.amb) && (e === 'todas' || et(x) === e); });
       return '<button type="button" data-fe="' + esc(e) + '" aria-pressed="' + (f.etq === e) + '"' + (n || e === 'todas' ? '' : ' disabled') + '>' + (e === 'todas' ? 'Todas' : esc(e)) + ' (' + num(n) + ')</button>'; }).join('');
     return '<div class="revfil"><span class="lbl">Ámbito</span><div class="seg" role="group" aria-label="Ámbito">' + b1 + '</div><span class="lbl">Etiqueta</span><div class="seg" role="group" aria-label="Etiqueta">' + b2 + '</div></div>';
@@ -707,6 +711,14 @@
       '<p class="hint">Sin título no se puede saber si es SGU ni leer la cédula y el contrato. ' + esc(t.cat) + ' · ' + esc(t.estado) + ' · abierto ' + esc(corteTxt(t.apertura)) + ' · solicitante ' + esc(t.solicitante || '-') + ' · cliente ' + esc(t.cliente || '(vacío)') + '</p>' +
       (revisado ? (r.titulo ? '<p><b>Título:</b> ' + esc(r.titulo) + '</p>' : '') + '<div class="row"><span class="spacer"></span><button class="btn" data-act="reabrir">Cambiar</button></div>'
         : '<div class="row"><input class="input tit-in" maxlength="300" placeholder="Escriba el título tal como debería estar en GLPI (ej.: FTTH - CCS - SGU - SIN CONEXION - NOMBRE - CÉDULA - CUENTA)" aria-label="Título del ticket ' + esc(t.id) + '"><button class="btn primary" data-act="titulo">Guardar título</button><button class="btn" data-act="sintitulo">Seguir sin título</button></div>') + '</section>';
+  }
+  function casoNombre(p, revisado) {
+    var t = p.ticket || (p.revision && p.revision.ticket), r = p.revision;
+    return '<section class="panel revcase" data-clave="' + esc(revisado ? r.clave : p.clave) + '" data-tipo="nombre"><div class="rc-h"><b>' + esc(p.nombre) + '</b>' + chipsCaso('nombre', 'nombre') +
+      (revisado ? (r.nombre ? '<span class="pill on">Nombre agregado</span>' : '<span class="pill off">Sigue sin nombre</span>') + '<span class="hint">' + (r.heredada ? 'Decisión del corte anterior · ' : '') + 'Por ' + esc(r.por || '-') + (r.fecha ? ' · ' + fechaHora(r.fecha) : '') + '</span>' : '') + '</div>' +
+      '<p class="hint">Ticket SGU sin "Nombre Cliente" identificable (no entra en reincidencias si se deja vacío). <b>Título:</b> ' + esc(t.titulo || '(vacío)') + '<br>' + esc(t.cat) + ' · ' + esc(t.estado) + ' · abierto ' + esc(corteTxt(t.apertura)) + ' · solicitante ' + esc(t.solicitante || '-') + ' · cliente original ' + esc(t.cliente || '(vacío)') + '</p>' +
+      (revisado ? (r.nombre ? '<p><b>Nombre Cliente:</b> ' + esc(r.nombre) + '</p>' : '') + '<div class="row"><span class="spacer"></span><button class="btn" data-act="reabrir">Cambiar</button></div>'
+        : '<div class="row"><input class="input tit-in nom-in" maxlength="200" placeholder="Escriba el Nombre Cliente (tal como debería estar en GLPI)" aria-label="Nombre del cliente del ticket ' + esc(t.id) + '"><button class="btn primary" data-act="nombre">Guardar nombre</button><button class="btn" data-act="sinnombre">Seguir sin nombre</button></div>') + '</section>';
   }
   function revPend(R) { return R && R.revision ? R.revision.pendientes.length : 0; }
   function celdaDato(v, ok, tipo) { return ok ? esc(v) : '<span class="bad">' + (v ? esc(v) + ' · revisar' : 'No identificad' + (tipo === 'c' ? 'a' : 'o')) + '</span>'; }
@@ -725,7 +737,7 @@
     var vista = S.revVista === 'revisados' && V.length ? 'revisados' : (P.length ? 'pendientes' : 'revisados');
     var lista = vista === 'pendientes' ? P : V, vis = filtroRev(lista);
     var head = '<div class="page-h"><div><h1>Revisión de reincidencias</h1><p>' + (P.length
-      ? 'Antes de armar el informe, agregue el título de los tickets que no lo tienen y revise los clientes reincidentes con <b>cédulas distintas</b>, <b>contratos distintos</b> o con la <b>cédula o el contrato sin identificar</b> con seguridad (cédula de 6 a 8 dígitos, contrato de 1 a 6). Decida si la reincidencia procede. La reincidencia de <b>todas las categorías</b> solo se revisa en SGU. Las decisiones quedan guardadas para todos los usuarios, y al subir un corte nuevo se toman las del corte anterior.'
+      ? 'Antes de armar el informe, agregue el título de los tickets que no lo tienen, el nombre de los tickets SGU sin cliente y revise los clientes reincidentes con <b>cédulas distintas</b>, <b>contratos distintos</b> o con la <b>cédula o el contrato sin identificar</b> con seguridad (cédula de 6 a 8 dígitos, contrato de 1 a 6). Decida si la reincidencia procede. La reincidencia de <b>todas las categorías</b> solo se revisa en SGU. Las decisiones quedan guardadas para todos los usuarios, y al subir un corte nuevo se toman las del corte anterior.'
       : 'Todos los casos están revisados. Puede cambiar una decisión; el informe se recalcula solo.') + '</p></div>' +
       '<div class="row">' + (P.length ? '' : '<button class="btn primary" id="revVolver">Ver el informe</button>') + '<button class="btn" id="revAct">Actualizar</button></div></div>';
     var prog = '<div class="revprog"><div class="bar"><span style="width:' + (tot ? Math.round(hechos / tot * 100) : 100) + '%"></span></div><b>' + num(hechos) + ' de ' + num(tot) + '</b> casos revisados' + (P.length ? ' · faltan ' + num(P.length) : '') + '</div>' +
@@ -734,6 +746,7 @@
     if (vista === 'pendientes') {
       cuerpo = vis.map(function (p) {
         if (p.tipo === 'titulo') return casoTitulo(p, false);
+        if (p.tipo === 'nombre') return casoNombre(p, false);
         var muchos = p.tickets.length > 2;
         return '<section class="panel revcase" data-clave="' + esc(p.clave) + '" data-n="' + p.tickets.length + '"><div class="rc-h"><b>' + esc(p.nombre) + '</b>' + chipsCaso(p.ambito, p.tipo, p.etiqueta) + p.motivos.map(function (m) { return '<span class="pill warn">' + esc(m) + '</span>'; }).join('') + '<span class="hint">' + num(p.tickets.length) + ' tickets</span></div>' +
           (p.anterior ? '<p class="hint">' + (p.anterior.heredada ? 'En el corte anterior' : 'En una revisión anterior') + ' se revisaron ' + num(p.anterior.tickets.length) + ' tickets de este cliente: ' + (p.anterior.procede.length ? 'procedían ' + esc(p.anterior.procede.join(', ')) : 'se descartó la reincidencia') + '. Ahora tiene tickets nuevos.</p>' : '') +
@@ -744,6 +757,7 @@
     } else {
       cuerpo = vis.map(function (v) {
         if (v.tipo === 'titulo') return casoTitulo(v, true);
+        if (v.tipo === 'nombre') return casoNombre(v, true);
         var r = v.revision;
         return '<section class="panel revcase" data-clave="' + esc(r.clave) + '"><div class="rc-h"><b>' + esc(v.nombre) + '</b>' + chipsCaso(v.ambito, v.tipo, r.etiqueta) + (v.procede ? '<span class="pill on">Procede: ' + num(r.procede.length) + ' tickets</span>' : '<span class="pill off">Descartado</span>') + r.motivos.map(function (m) { return '<span class="pill warn">' + esc(m) + '</span>'; }).join('') +
           '<span class="hint">' + (r.reutilizada ? 'Misma decisión que en Fallas FTTH (mismos tickets) · ' : '') + (r.heredada ? 'Decisión del corte anterior · ' : '') + 'Revisado por ' + esc(r.por || '-') + (r.fecha ? ' · ' + fechaHora(r.fecha) : '') + '</span></div>' + tablaRev(r.revisados, false, r.procede) +
@@ -773,6 +787,11 @@
         var titulo = act === 'titulo' ? box.querySelector('.tit-in').value.trim() : '';
         if (act === 'titulo' && titulo.length < 5) { toast('Escriba el título del ticket, o use "Seguir sin título".', true); return; }
         req = api('PUT', 'cargas/' + S.activa.id + '/revisiones', { clave: clave, titulo: titulo }).then(function () { S.activa.rev[clave] = { tickets: [p.ticket.id], procede: [titulo], por: S.yo.email, fecha: new Date().toISOString() }; });
+      } else if (act === 'nombre' || act === 'sinnombre') {
+        if (!p) return;
+        var nombre = act === 'nombre' ? box.querySelector('.nom-in').value.trim() : '';
+        if (act === 'nombre' && !E.claveCliente(nombre)) { toast('Escriba un nombre de cliente válido (al menos 2 letras), o use "Seguir sin nombre".', true); return; }
+        req = api('PUT', 'cargas/' + S.activa.id + '/revisiones', { clave: clave, nombre: nombre }).then(function () { S.activa.rev[clave] = { tickets: [p.ticket.id], procede: [nombre], por: S.yo.email, fecha: new Date().toISOString() }; });
       } else {
         if (!p) return;
         var tks = p.tickets.map(function (t) { return t.id; }), pro;
@@ -794,7 +813,7 @@
   }
   function puertaRevision(where) {
     var n = revPend(S.R);
-    return '<div class="page"><div class="empty"><b>' + esc(where) + ' se arma después de la revisión de reincidencias.</b><span class="muted">Faltan ' + num(n) + ' caso' + (n === 1 ? '' : 's') + ' por revisar: tickets sin título y clientes reincidentes con cédulas o contratos distintos, o sin identificar con seguridad.</span><a class="btn primary" href="#informe">Ir a la revisión</a></div></div>';
+    return '<div class="page"><div class="empty"><b>' + esc(where) + ' se arma después de la revisión de reincidencias.</b><span class="muted">Faltan ' + num(n) + ' caso' + (n === 1 ? '' : 's') + ' por revisar: tickets sin título, tickets SGU sin nombre de cliente y clientes reincidentes con cédulas o contratos distintos, o sin identificar con seguridad.</span><a class="btn primary" href="#informe">Ir a la revisión</a></div></div>';
   }
 
   function renderInforme() {

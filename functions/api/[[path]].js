@@ -225,7 +225,7 @@ async function leerRevisiones(db, id) {
 }
 async function guardarRevision(db, req, yo, id) {
   const b = await cuerpo(req);
-  if (!b || typeof b.clave !== 'string' || !/^(g?(sgu|pais)|t)\|/.test(b.clave)) return error(400, 'Revisión no válida.');
+  if (!b || typeof b.clave !== 'string' || !/^(g?(sgu|pais)|t|n)\|/.test(b.clave)) return error(400, 'Revisión no válida.');
   const c = await db.prepare(`SELECT id FROM cargas WHERE id = ?`).bind(id).first();
   if (!c) return error(404, 'Esa carga ya no existe.');
   if (b.clave.startsWith('t|')) { // ticket sin título: se guarda el título agregado (o vacío = sigue sin título)
@@ -233,6 +233,13 @@ async function guardarRevision(db, req, yo, id) {
     await db.prepare(`INSERT INTO revisiones (carga_id, clave, tickets, procede, por, fecha, heredada) VALUES (?, ?, ?, ?, ?, ?, 0)
       ON CONFLICT (carga_id, clave) DO UPDATE SET tickets = excluded.tickets, procede = excluded.procede, por = excluded.por, fecha = excluded.fecha, heredada = 0`)
       .bind(id, 't|' + tid, JSON.stringify([tid]), JSON.stringify([titulo]), yo.email, ahoraISO()).run();
+    return json({ ok: true });
+  }
+  if (b.clave.startsWith('n|')) { // ticket SGU sin nombre de cliente: se guarda el nombre agregado (o vacío = sigue sin nombre)
+    const tid = b.clave.slice(2, 40), nombre = String(b.nombre || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200);
+    await db.prepare(`INSERT INTO revisiones (carga_id, clave, tickets, procede, por, fecha, heredada) VALUES (?, ?, ?, ?, ?, ?, 0)
+      ON CONFLICT (carga_id, clave) DO UPDATE SET tickets = excluded.tickets, procede = excluded.procede, por = excluded.por, fecha = excluded.fecha, heredada = 0`)
+      .bind(id, 'n|' + tid, JSON.stringify([tid]), JSON.stringify([nombre]), yo.email, ahoraISO()).run();
     return json({ ok: true });
   }
   const tk = ids(b.tickets), pr = ids(b.procede).filter((t) => tk.includes(t));

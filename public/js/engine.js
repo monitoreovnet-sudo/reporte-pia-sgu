@@ -445,7 +445,7 @@
 
     /* --- GLPI del período --- */
     var homologadas = [], fueraPeriodo = 0;
-    var T = [], REV = cfg.revisiones || {}, sinTitulo = [];
+    var T = [], REV = cfg.revisiones || {}, sinTitulo = [], sinNombreSgu = [];
     glpiAll.forEach(function (raw, idx) {
       if (raw.apertura === null || !enMeses(raw.apertura) || raw.apertura >= fin + 1 || raw.apertura > DESC) { fueraPeriodo++; return; }
       /* tickets sin título: se valida a mano (se agrega el título o se deja sin título) */
@@ -457,6 +457,11 @@
       var cat = homologar(raw.categoria);
       if (cat !== String(raw.categoria).trim()) homologadas.push({ id: raw.id, de: raw.categoria, a: cat });
       var sgu = norm(raw.titulo).indexOf(marker) >= 0;
+      if (sgu && !claveCliente(raw.cliente)) {
+        var dn = REV['n|' + raw.id], origCli = raw.cliente || '';
+        if (dn) { if (dn.procede && dn.procede[0]) raw = Object.assign({}, raw, { cliente: String(dn.procede[0]) }); sinNombreSgu.push({ raw: raw, orig: origCli, dec: dn }); }
+        else sinNombreSgu.push({ raw: raw, orig: origCli, dec: null });
+      }
       var esPia = eq(raw.solicitante, cfg.piaSolicitante);
       var res = /^(resuelto|cerrado)$/.test(norm(raw.estado));
       var dur = res && raw.solucion !== null ? Math.max(0, Math.round((raw.solucion - raw.apertura) * 86400)) : null;
@@ -748,6 +753,12 @@
       if (!x.dec) colaRevision.push({ clave: 't|' + r0.id, tipo: 'titulo', ambito: 'titulo', etiqueta: 'Sin título', nombre: 'Ticket ' + r0.id + ' sin título', motivos: ['Sin título'], ticket: info, tickets: [] });
       else revisadosLista.push({ ambito: 'titulo', tipo: 'titulo', nombre: 'Ticket ' + r0.id + ' sin título', procede: !!(x.dec.procede && x.dec.procede[0]),
         revision: { clave: 't|' + r0.id, tipo: 'titulo', etiqueta: 'Sin título', titulo: (x.dec.procede && x.dec.procede[0]) || '', heredada: !!x.dec.heredada, motivos: ['Sin título'], por: x.dec.por || '', fecha: x.dec.fecha || '', revisados: [], procede: [], ticket: info } });
+    });
+    sinNombreSgu.forEach(function (x) {
+      var r0 = x.raw, info = { id: r0.id, titulo: r0.titulo || '', cat: homologar(r0.categoria), estado: r0.estado, apertura: r0.apertura, cliente: x.orig || '', grupo: grpLabel(r0.grupo), solicitante: r0.solicitante || '' };
+      if (!x.dec) colaRevision.push({ clave: 'n|' + r0.id, tipo: 'nombre', ambito: 'nombre', etiqueta: 'Sin nombre', nombre: 'Ticket ' + r0.id + ' sin nombre', motivos: ['Sin nombre'], ticket: info, tickets: [] });
+      else revisadosLista.push({ ambito: 'nombre', tipo: 'nombre', nombre: 'Ticket ' + r0.id + ' sin nombre', procede: !!(x.dec.procede && x.dec.procede[0]),
+        revision: { clave: 'n|' + r0.id, tipo: 'nombre', etiqueta: 'Sin nombre', nombre: (x.dec.procede && x.dec.procede[0]) || '', heredada: !!x.dec.heredada, motivos: ['Sin nombre'], por: x.dec.por || '', fecha: x.dec.fecha || '', revisados: [], procede: [], ticket: info } });
     });
     [['sgu', 'reinc'], ['pais', 'reinc'], ['sgu', 'reincGen']].forEach(function (x) {
       var RI = porGrupo[x[0]][x[1]];
